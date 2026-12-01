@@ -162,7 +162,9 @@ async def get_current_user(
             device_info=existing.device_info,
         )
     )
-    await touch_session_if_stale(registry, session)
+    await touch_session_if_stale(
+        registry, session, idle_timeout_seconds=settings.session_idle_timeout_seconds
+    )
 
     return CurrentUser(
         identity=identity,
