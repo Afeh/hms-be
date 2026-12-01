@@ -84,6 +84,10 @@ class Settings(BaseSettings):
     storage_presign_ttl_seconds: int = 300
     storage_max_image_bytes: int = 10 * 1024 * 1024
 
+    # How long a phone capture link stays usable. The link is visit-scoped and
+    # only stored as a hash, so a short window limits exposure.
+    attachment_capture_ttl_seconds: int = 900
+
     @property
     def storage_configured(self) -> bool:
         return all(
