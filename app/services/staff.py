@@ -26,9 +26,9 @@ async def staff_display_names(
     user_ids: set[str],
 ) -> dict[str, str]:
     """Resolve active or historical member IDs to names in two queries."""
-    users = await UserRepository(
-        registry.collection(tenant_id, USERS_COLLECTION)
-    ).find_by_ids(user_ids)
+    users = await UserRepository(registry.collection(tenant_id, USERS_COLLECTION)).find_by_ids(
+        user_ids
+    )
     identities = await IdentityRepository(registry).find_by_ids(
         {user.identity_id for user in users if user.identity_id}
     )

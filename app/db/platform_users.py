@@ -37,9 +37,7 @@ class PlatformUserRepository:
 
     async def find_by_email(self, email: str) -> PlatformUser | None:
         """The single query platform login uses, keyed by the normalised email."""
-        document = await self._collection.find_one(
-            {"email_normalized": normalize_email(email)}
-        )
+        document = await self._collection.find_one({"email_normalized": normalize_email(email)})
         return None if document is None else PlatformUser.model_validate(document)
 
     async def create(self, platform_user: PlatformUser) -> PlatformUser:

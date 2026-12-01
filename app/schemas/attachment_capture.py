@@ -25,9 +25,7 @@ class CaptureSessionResponse(BaseModel):
     uploads: int = 0
 
     @classmethod
-    def from_model(
-        cls, session: AttachmentCaptureSession, *, token: str
-    ) -> CaptureSessionResponse:
+    def from_model(cls, session: AttachmentCaptureSession, *, token: str) -> CaptureSessionResponse:
         return cls(
             id=session.id or "",
             token=token,

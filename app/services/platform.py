@@ -111,8 +111,7 @@ async def login_platform_user(
 async def list_tenants(registry: TenantConnectionRegistry) -> list[PlatformTenantOut]:
     """Every tenant with coarse counts — never any patient data."""
     documents = [
-        document
-        async for document in registry.database["tenants"].find({}).sort("slug", 1)
+        document async for document in registry.database["tenants"].find({}).sort("slug", 1)
     ]
     tenants: list[PlatformTenantOut] = []
     for document in documents:
@@ -440,9 +439,11 @@ async def _roles_by_id(
     object_ids = [ObjectId(role_id) for role_id in role_ids if ObjectId.is_valid(role_id)]
     if not object_ids:
         return {}
-    documents = await registry.database[ROLES_COLLECTION].find(
-        {"tenant_id": tenant_id, "_id": {"$in": object_ids}}
-    ).to_list(length=len(object_ids))
+    documents = (
+        await registry.database[ROLES_COLLECTION]
+        .find({"tenant_id": tenant_id, "_id": {"$in": object_ids}})
+        .to_list(length=len(object_ids))
+    )
     return {str(document["_id"]): document for document in documents}
 
 

@@ -64,18 +64,17 @@ async def api() -> AsyncIterator[tuple[AsyncClient, TenantConnectionRegistry, Se
     )
     app = create_app(settings)
     try:
-        async with LifespanManager(app), AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as client:
+        async with (
+            LifespanManager(app),
+            AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client,
+        ):
             yield client, connection, settings
     finally:
         await connection.client.drop_database(database)
         await connection.close()
 
 
-async def _platform_token(
-    client: AsyncClient, registry: TenantConnectionRegistry
-) -> str:
+async def _platform_token(client: AsyncClient, registry: TenantConnectionRegistry) -> str:
     await _seed_platform_user(registry)
     response = await client.post(
         "/api/v1/platform/auth/login",
@@ -152,9 +151,7 @@ async def test_create_tenant_provisions_config_roles_and_admin(
         }
     )
 
-    response = await client.post(
-        "/api/v1/platform/tenants", json=payload, headers=_auth(token)
-    )
+    response = await client.post("/api/v1/platform/tenants", json=payload, headers=_auth(token))
     assert response.status_code == 201, response.text
     data = response.json()["data"]
     tenant_id = data["tenant"]["id"]
@@ -198,9 +195,7 @@ async def test_create_staff_lists_members_and_rejects_duplicates(
     )
     tenant_id = created.json()["data"]["tenant"]["id"]
 
-    roles = await client.get(
-        f"/api/v1/platform/tenants/{tenant_id}/roles", headers=_auth(token)
-    )
+    roles = await client.get(f"/api/v1/platform/tenants/{tenant_id}/roles", headers=_auth(token))
     assert roles.status_code == 200
     assert {role["key"] for role in roles.json()["data"]["roles"]} >= {"doctor", "nurse"}
 
@@ -219,9 +214,7 @@ async def test_create_staff_lists_members_and_rejects_duplicates(
     assert created_staff.status_code == 201, created_staff.text
     assert created_staff.json()["data"]["staff"]["role_keys"] == ["nurse"]
 
-    listing = await client.get(
-        f"/api/v1/platform/tenants/{tenant_id}/staff", headers=_auth(token)
-    )
+    listing = await client.get(f"/api/v1/platform/tenants/{tenant_id}/staff", headers=_auth(token))
     assert listing.status_code == 200
     emails = {member["email"] for member in listing.json()["data"]["staff"]}
     assert nurse_email in emails
@@ -270,8 +263,7 @@ async def test_provisioning_writes_platform_audit(
     await client.post("/api/v1/platform/tenants", json=_tenant_payload(), headers=_auth(token))
 
     actions = [
-        document["action"]
-        async for document in registry.database["platform_audit_logs"].find({})
+        document["action"] async for document in registry.database["platform_audit_logs"].find({})
     ]
     assert "platform.login" in actions
     assert "platform.tenant.create" in actions

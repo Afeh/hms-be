@@ -545,9 +545,7 @@ async def test_hospital_visits_list_open_encounters_across_patients(
         second = second_response.json()["data"]["patient"]
 
         open_visit = await _create_visit(client, acme, first["_id"], visit_date="2026-11-10")
-        closing_visit = await _create_visit(
-            client, acme, second["_id"], visit_date="2026-11-09"
-        )
+        closing_visit = await _create_visit(client, acme, second["_id"], visit_date="2026-11-09")
         closed = await client.post(
             f"/api/v1/visits/{closing_visit['_id']}/close",
             json={"force": False},

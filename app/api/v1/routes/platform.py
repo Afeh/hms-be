@@ -108,9 +108,7 @@ async def create_tenant(
 ) -> dict[str, Any]:
     """Provision a hospital: config, default roles and an optional first admin."""
     registry: TenantConnectionRegistry = request.app.state.registry
-    tenant, admin = await platform_service.provision_tenant(
-        registry, payload=body, actor=actor
-    )
+    tenant, admin = await platform_service.provision_tenant(registry, payload=body, actor=actor)
     return PlatformTenantCreateResponse(tenant=tenant, admin=admin).model_dump()
 
 
@@ -125,9 +123,7 @@ async def list_tenant_roles(
     del user
     registry: TenantConnectionRegistry = request.app.state.registry
     roles = await platform_service.list_tenant_roles(registry, tenant_id)
-    return PlatformRoleListResponse(
-        roles=[PlatformRoleOut(**role) for role in roles]
-    ).model_dump()
+    return PlatformRoleListResponse(roles=[PlatformRoleOut(**role) for role in roles]).model_dump()
 
 
 @router.get("/tenants/{tenant_id}/staff")
