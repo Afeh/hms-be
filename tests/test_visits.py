@@ -26,7 +26,7 @@ from app.db.indexes import (
 from app.main import create_app
 from app.models.identity import Identity, PersonName
 from app.services.sessions import create_session
-from app.services.storage import PresignedDownload, Storage
+from app.services.storage import DownloadedObject, PresignedDownload, Storage
 
 MONGODB_URI = os.environ.get("MONGODB_URI")
 PASSWORD = "Password123!"
@@ -183,6 +183,10 @@ class FakeStorage:
         self.last_upload_key = key
         self.objects[key] = (content_type, data)
         return "etag-123"
+
+    async def get_object(self, *, key: str) -> DownloadedObject:
+        content_type, data = self.objects[key]
+        return DownloadedObject(data=data, content_type=content_type)
 
     async def presign_download(self, *, key: str) -> PresignedDownload:
         return PresignedDownload(
