@@ -20,7 +20,11 @@ REFRESH_TOKENS_COLLECTION = "refresh_tokens"
 PATIENTS_COLLECTION = "patients"
 COUNTERS_COLLECTION = "counters"
 VISITS_COLLECTION = "visits"
+VISIT_ATTACHMENTS_COLLECTION = "visit_attachments"
+ATTACHMENT_CAPTURES_COLLECTION = "attachment_capture_sessions"
 VITAL_SIGNS_COLLECTION = "vital_signs"
+PLATFORM_USERS_COLLECTION = "platform_users"
+PLATFORM_AUDIT_LOGS_COLLECTION = "platform_audit_logs"
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,6 +147,37 @@ PATIENT_INDEXES: tuple[IndexSpec, ...] = (
 )
 
 
+VISIT_ATTACHMENT_INDEXES: tuple[IndexSpec, ...] = (
+    IndexSpec(
+        collection=VISIT_ATTACHMENTS_COLLECTION,
+        keys=(("tenant_id", ASCENDING), ("visit_id", ASCENDING), ("created_at", ASCENDING)),
+        name="ix_visit_attachments_tenant_visit_created",
+    ),
+    IndexSpec(
+        collection=VISIT_ATTACHMENTS_COLLECTION,
+        keys=(("tenant_id", ASCENDING), ("storage_key", ASCENDING)),
+        name="ix_visit_attachments_tenant_storage_key_unique",
+        unique=True,
+    ),
+)
+
+
+ATTACHMENT_CAPTURE_INDEXES: tuple[IndexSpec, ...] = (
+    IndexSpec(
+        collection=ATTACHMENT_CAPTURES_COLLECTION,
+        keys=(("tenant_id", ASCENDING), ("token_hash", ASCENDING)),
+        name="ix_attachment_captures_tenant_token_unique",
+        unique=True,
+    ),
+    IndexSpec(
+        collection=ATTACHMENT_CAPTURES_COLLECTION,
+        keys=(("expires_at", ASCENDING),),
+        name="ttl_attachment_captures_expiry",
+        expire_after_seconds=0,
+    ),
+)
+
+
 VISIT_INDEXES: tuple[IndexSpec, ...] = (
     IndexSpec(
         collection=VISITS_COLLECTION,
@@ -155,6 +190,11 @@ VISIT_INDEXES: tuple[IndexSpec, ...] = (
         name="ix_visits_tenant_patient_date",
     ),
     IndexSpec(
+        collection=VISITS_COLLECTION,
+        keys=(("tenant_id", ASCENDING), ("status", ASCENDING), ("visit_date", DESCENDING)),
+        name="ix_visits_tenant_status_date",
+    ),
+    IndexSpec(
         collection=VITAL_SIGNS_COLLECTION,
         keys=(("tenant_id", ASCENDING), ("visit_id", ASCENDING)),
         name="ix_vital_signs_tenant_visit",
@@ -163,6 +203,21 @@ VISIT_INDEXES: tuple[IndexSpec, ...] = (
         collection=VITAL_SIGNS_COLLECTION,
         keys=(("tenant_id", ASCENDING), ("patient_id", ASCENDING), ("measured_at", DESCENDING)),
         name="ix_vital_signs_tenant_patient_measured",
+    ),
+)
+
+
+PLATFORM_INDEXES: tuple[IndexSpec, ...] = (
+    IndexSpec(
+        collection=PLATFORM_USERS_COLLECTION,
+        keys=(("email_normalized", ASCENDING),),
+        name="ix_platform_users_email_normalized_unique",
+        unique=True,
+    ),
+    IndexSpec(
+        collection=PLATFORM_AUDIT_LOGS_COLLECTION,
+        keys=(("created_at", DESCENDING),),
+        name="ix_platform_audit_logs_created",
     ),
 )
 
@@ -203,32 +258,88 @@ async def create_visit_indexes(db: Any) -> None:
         await db[spec.collection].create_index(list(spec.keys), **spec.options())
 
 
+def create_visit_attachment_indexes_sync(db: Any) -> None:
+    """Apply visit-attachment indexes to a PyMongo database (migration 0008)."""
+    for spec in VISIT_ATTACHMENT_INDEXES:
+        db[spec.collection].create_index(list(spec.keys), **spec.options())
+
+
+async def create_visit_attachment_indexes(db: Any) -> None:
+    """Apply visit-attachment indexes to a Motor database (integration tests)."""
+    for spec in VISIT_ATTACHMENT_INDEXES:
+        await db[spec.collection].create_index(list(spec.keys), **spec.options())
+
+
+def create_attachment_capture_indexes_sync(db: Any) -> None:
+    """Apply capture-session indexes to a PyMongo database (migration 0009)."""
+    for spec in ATTACHMENT_CAPTURE_INDEXES:
+        db[spec.collection].create_index(list(spec.keys), **spec.options())
+
+
+async def create_attachment_capture_indexes(db: Any) -> None:
+    """Apply capture-session indexes to a Motor database (integration tests)."""
+    for spec in ATTACHMENT_CAPTURE_INDEXES:
+        await db[spec.collection].create_index(list(spec.keys), **spec.options())
+
+
+def create_platform_indexes_sync(db: Any) -> None:
+    """Apply platform-realm indexes to a PyMongo database (migration 0011)."""
+    for spec in PLATFORM_INDEXES:
+        db[spec.collection].create_index(list(spec.keys), **spec.options())
+
+
+async def create_platform_indexes(db: Any) -> None:
+    """Apply platform-realm indexes to a Motor database (integration tests)."""
+    for spec in PLATFORM_INDEXES:
+        await db[spec.collection].create_index(list(spec.keys), **spec.options())
+
+
 def index_for(collection: str, name: str) -> IndexSpec:
     """Look up a spec by collection and index name, for tests."""
-    for spec in (*IDENTITY_ACCESS_INDEXES, *PATIENT_INDEXES, *VISIT_INDEXES):
+    for spec in (
+        *IDENTITY_ACCESS_INDEXES,
+        *PATIENT_INDEXES,
+        *VISIT_INDEXES,
+        *VISIT_ATTACHMENT_INDEXES,
+        *ATTACHMENT_CAPTURE_INDEXES,
+        *PLATFORM_INDEXES,
+    ):
         if spec.collection == collection and spec.name == name:
             return spec
     raise KeyError(f"no index {name!r} on {collection!r}")
 
 
 __all__ = [
+    "ATTACHMENT_CAPTURES_COLLECTION",
+    "ATTACHMENT_CAPTURE_INDEXES",
     "COUNTERS_COLLECTION",
     "IDENTITIES_COLLECTION",
     "IDENTITY_ACCESS_INDEXES",
     "PATIENTS_COLLECTION",
     "PATIENT_INDEXES",
+    "PLATFORM_AUDIT_LOGS_COLLECTION",
+    "PLATFORM_INDEXES",
+    "PLATFORM_USERS_COLLECTION",
     "REFRESH_TOKENS_COLLECTION",
     "ROLES_COLLECTION",
     "SESSIONS_COLLECTION",
     "USERS_COLLECTION",
     "VISITS_COLLECTION",
+    "VISIT_ATTACHMENTS_COLLECTION",
+    "VISIT_ATTACHMENT_INDEXES",
     "VISIT_INDEXES",
     "VITAL_SIGNS_COLLECTION",
     "IndexSpec",
+    "create_attachment_capture_indexes",
+    "create_attachment_capture_indexes_sync",
     "create_indexes",
     "create_indexes_sync",
     "create_patient_indexes",
     "create_patient_indexes_sync",
+    "create_platform_indexes",
+    "create_platform_indexes_sync",
+    "create_visit_attachment_indexes",
+    "create_visit_attachment_indexes_sync",
     "create_visit_indexes",
     "create_visit_indexes_sync",
     "index_for",

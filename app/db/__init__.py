@@ -1,6 +1,10 @@
 """Data access: this package is the only importer of the MongoDB driver."""
 
 from app.core.errors import DuplicateEntityError, QuerySanitizationError, VersionConflictError
+from app.db.attachment_captures import (
+    ATTACHMENT_CAPTURES_COLLECTION,
+    AttachmentCaptureRepository,
+)
 from app.db.cache import create_redis, tenant_key
 from app.db.client import TenantConnectionRegistry
 from app.db.counters import COUNTERS_COLLECTION, next_value
@@ -22,10 +26,12 @@ from app.db.tenancy import (
 from app.db.tenant_configs import TENANT_CONFIGS_COLLECTION, TenantConfigStore
 from app.db.tenants import TENANTS_COLLECTION, TenantStore
 from app.db.users import MembershipStore, UserRepository
+from app.db.visit_attachments import VISIT_ATTACHMENTS_COLLECTION, VisitAttachmentRepository
 from app.db.visits import VISITS_COLLECTION, VisitRepository
 from app.db.vital_signs import VITAL_SIGNS_COLLECTION, VitalSignsRepository
 
 __all__ = [
+    "ATTACHMENT_CAPTURES_COLLECTION",
     "COUNTERS_COLLECTION",
     "OUTBOX_COLLECTION",
     "PATIENTS_COLLECTION",
@@ -33,7 +39,9 @@ __all__ = [
     "TENANT_CONFIGS_COLLECTION",
     "TENANT_EXEMPT_COLLECTIONS",
     "VISITS_COLLECTION",
+    "VISIT_ATTACHMENTS_COLLECTION",
     "VITAL_SIGNS_COLLECTION",
+    "AttachmentCaptureRepository",
     "DuplicateEntityError",
     "IdentityRepository",
     "MembershipStore",
@@ -55,6 +63,7 @@ __all__ = [
     "TenantStore",
     "UserRepository",
     "VersionConflictError",
+    "VisitAttachmentRepository",
     "VisitRepository",
     "VitalSignsRepository",
     "create_redis",

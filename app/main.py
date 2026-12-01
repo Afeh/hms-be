@@ -23,6 +23,7 @@ from app.core.middleware import (
 )
 from app.db import TenantConnectionRegistry
 from app.db.cache import create_redis
+from app.services.storage import R2Storage
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +40,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             timeout_ms=settings.mongodb_server_selection_timeout_ms,
         )
         app.state.redis = create_redis(settings.redis_url)
+        app.state.storage = R2Storage(settings)
         logger.info("api started", extra={"environment": settings.environment})
         try:
             yield
@@ -54,7 +56,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url="/docs",
         openapi_url="/openapi.json",
     )
-    app.add_middleware(MaxBodySizeMiddleware, max_bytes=settings.max_request_body_bytes)
+    app.add_middleware(
+        MaxBodySizeMiddleware,
+        max_bytes=settings.max_request_body_bytes,
+        path_suffix_limits={
+            "/attachments": settings.storage_max_image_bytes + 1_048_576,
+            "/photo": settings.storage_max_image_bytes + 1_048_576,
+        },
+    )
     app.add_middleware(SecurityHeadersMiddleware, environment=settings.environment)
     app.add_middleware(RequestContextMiddleware)
     if settings.cors_origins:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import uuid
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 import pytest
@@ -20,11 +20,13 @@ from app.db.identities import IdentityRepository, normalize_email
 from app.db.indexes import (
     create_indexes,
     create_patient_indexes,
+    create_visit_attachment_indexes,
     create_visit_indexes,
 )
 from app.main import create_app
 from app.models.identity import Identity, PersonName
 from app.services.sessions import create_session
+from app.services.storage import DownloadedObject, PresignedDownload, Storage
 
 MONGODB_URI = os.environ.get("MONGODB_URI")
 PASSWORD = "Password123!"
@@ -50,6 +52,7 @@ async def registry() -> AsyncIterator[TenantConnectionRegistry]:
     await create_indexes(connection.database)
     await create_patient_indexes(connection.database)
     await create_visit_indexes(connection.database)
+    await create_visit_attachment_indexes(connection.database)
     try:
         yield connection
     finally:
@@ -57,12 +60,13 @@ async def registry() -> AsyncIterator[TenantConnectionRegistry]:
         await connection.close()
 
 
-def _settings(database: str) -> Settings:
+def _settings(database: str, **overrides: Any) -> Settings:
     return Settings(
         mongodb_uri=MONGODB_URI or "",
         mongodb_database=database,
         mongodb_server_selection_timeout_ms=2000,
         redis_url="redis://127.0.0.1:1/0",
+        **overrides,
     )
 
 
@@ -126,6 +130,8 @@ async def _account(
                 "visit:update",
                 "visit:close",
                 "vitals:write",
+                "document:capture",
+                "document:read",
             ],
             "is_system": False,
             "mfa_required": False,
@@ -165,12 +171,46 @@ def _headers(account: dict[str, str]) -> dict[str, str]:
     return {"Authorization": f"Bearer {account['access_token']}"}
 
 
-async def _client(registry: TenantConnectionRegistry) -> AsyncIterator[AsyncClient]:
-    app = create_app(_settings(registry.database.name))
+class FakeStorage:
+    """An in-memory stand-in for R2 so the route flow is tested without network."""
+
+    def __init__(self) -> None:
+        self.objects: dict[str, tuple[str, bytes]] = {}
+        self.last_upload_key: str | None = None
+        self.deleted_keys: list[str] = []
+
+    async def upload_object(self, *, key: str, content_type: str, data: bytes) -> str | None:
+        self.last_upload_key = key
+        self.objects[key] = (content_type, data)
+        return "etag-123"
+
+    async def get_object(self, *, key: str) -> DownloadedObject:
+        content_type, data = self.objects[key]
+        return DownloadedObject(data=data, content_type=content_type)
+
+    async def presign_download(self, *, key: str) -> PresignedDownload:
+        return PresignedDownload(
+            url=f"https://r2.test/download/{key}",
+            expires_at=datetime.now(UTC) + timedelta(minutes=5),
+        )
+
+    async def delete_object(self, *, key: str) -> None:
+        self.deleted_keys.append(key)
+        self.objects.pop(key, None)
+
+
+async def _client(
+    registry: TenantConnectionRegistry,
+    storage: Storage | None = None,
+    **settings_overrides: Any,
+) -> AsyncIterator[AsyncClient]:
+    app = create_app(_settings(registry.database.name, **settings_overrides))
     async with (
         LifespanManager(app),
         AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client,
     ):
+        if storage is not None:
+            app.state.storage = storage
         yield client
 
 
@@ -489,6 +529,93 @@ async def test_visit_validation_updates_and_tenant_isolation(
         assert other_vitals.status_code == 404
 
 
+async def test_hospital_visits_list_open_encounters_across_patients(
+    registry: TenantConnectionRegistry,
+) -> None:
+    acme = await _account(registry, code="ACH")
+    beta = await _account(registry, code="BSC")
+    async for client in _client(registry):
+        first = await _create_patient(client, acme)
+        second_response = await client.post(
+            "/api/v1/patients",
+            json={
+                "name": {"given": ["Bola"], "family": "Adeyemi"},
+                "date_of_birth": "1988-02-03",
+                "sex": "male",
+            },
+            headers=_headers(acme),
+        )
+        assert second_response.status_code == 201, second_response.text
+        second = second_response.json()["data"]["patient"]
+
+        open_visit = await _create_visit(client, acme, first["_id"], visit_date="2026-11-10")
+        closing_visit = await _create_visit(client, acme, second["_id"], visit_date="2026-11-09")
+        closed = await client.post(
+            f"/api/v1/visits/{closing_visit['_id']}/close",
+            json={"force": False},
+            headers={**_headers(acme), "If-Match": '"1"'},
+        )
+        assert closed.status_code == 200, closed.text
+
+        response = await client.get("/api/v1/visits", headers=_headers(acme))
+        assert response.status_code == 200, response.text
+        data = response.json()["data"]
+        assert [row["_id"] for row in data["visits"]] == [open_visit["_id"]]
+        row = data["visits"][0]
+        assert row["status"] == "open"
+        assert row["patient"]["_id"] == first["_id"]
+        assert row["patient"]["display_name"] == "Ada Ngozi Okafor"
+        assert row["patient"]["patient_number"] == first["patient_number"]
+        assert row["attending_clinician"]["name"] == "Dr Ada Okafor"
+
+        closed_page = await client.get("/api/v1/visits?status=closed", headers=_headers(acme))
+        assert closed_page.status_code == 200, closed_page.text
+        assert [item["_id"] for item in closed_page.json()["data"]["visits"]] == [
+            closing_visit["_id"]
+        ]
+
+        second_page = await client.get("/api/v1/visits?limit=1", headers=_headers(acme))
+        paged = second_page.json()["data"]
+        assert len(paged["visits"]) == 1
+        assert paged["next_cursor"] is None
+
+        other_tenant = await client.get("/api/v1/visits", headers=_headers(beta))
+        assert other_tenant.status_code == 200
+        assert other_tenant.json()["data"]["visits"] == []
+
+
+async def test_hospital_visits_list_pages_without_duplicates(
+    registry: TenantConnectionRegistry,
+) -> None:
+    account = await _account(registry)
+    async for client in _client(registry):
+        patient = await _create_patient(client, account)
+        visit_ids: list[str] = []
+        for day in (9, 10, 11):
+            visit = await _create_visit(
+                client, account, patient["_id"], visit_date=f"2026-11-{day:02d}"
+            )
+            visit_ids.append(visit["_id"])
+
+        first = await client.get("/api/v1/visits?limit=2", headers=_headers(account))
+        assert first.status_code == 200, first.text
+        first_data = first.json()["data"]
+        assert len(first_data["visits"]) == 2
+        assert first_data["next_cursor"] is not None
+
+        second = await client.get(
+            f"/api/v1/visits?limit=2&cursor={first_data['next_cursor']}",
+            headers=_headers(account),
+        )
+        assert second.status_code == 200, second.text
+        second_data = second.json()["data"]
+        assert len(second_data["visits"]) == 1
+        assert second_data["next_cursor"] is None
+        seen = {item["_id"] for item in first_data["visits"] + second_data["visits"]}
+        assert seen == set(visit_ids)
+        assert [item["_id"] for item in first_data["visits"]] == visit_ids[::-1][:2]
+
+
 async def test_visit_routes_require_permission(
     registry: TenantConnectionRegistry,
 ) -> None:
@@ -509,6 +636,13 @@ async def test_visit_routes_require_permission(
             headers=_headers(account),
         )
         assert denied.status_code == 403
+
+        await registry.database["roles"].update_one(
+            {"tenant_id": account["tenant_id"]},
+            {"$set": {"permissions": ["patient:read"]}},
+        )
+        denied_list = await client.get("/api/v1/visits", headers=_headers(account))
+        assert denied_list.status_code == 403
 
 
 async def test_seed_creates_sample_visits_and_vitals(
@@ -541,3 +675,90 @@ async def test_seed_creates_sample_visits_and_vitals(
         assert seed() == 0
     assert await db["visits"].count_documents({}) == 6
     assert await db["vital_signs"].count_documents({}) == 6
+
+
+async def test_visit_images_are_uploaded_through_the_api_and_are_readable(
+    registry: TenantConnectionRegistry,
+) -> None:
+    account = await _account(registry)
+    storage = FakeStorage()
+    async for client in _client(registry, storage, storage_max_image_bytes=10):
+        patient = await _create_patient(client, account)
+        visit = await _create_visit(client, account, patient["_id"])
+        visit_id = visit["_id"]
+
+        created = await client.post(
+            f"/api/v1/visits/{visit_id}/attachments",
+            data={"caption": "Wound on left forearm"},
+            files={"file": ("ward-round.JPG", b"12345", "image/jpeg")},
+            headers=_headers(account),
+        )
+        assert created.status_code == 201, created.text
+        attachment = created.json()["data"]["attachment"]
+        attachment_id = attachment["_id"]
+        assert attachment["filename"] == "ward-round.JPG"
+        assert attachment["caption"] == "Wound on left forearm"
+        assert attachment["status"] == "uploaded"
+        assert attachment["version"] == 1
+        assert attachment["uploaded_by"] == account["user_id"]
+        assert attachment["download_url"].startswith("https://r2.test/download/")
+        assert "upload" not in attachment
+
+        assert storage.last_upload_key is not None
+        key = storage.last_upload_key
+        assert key.startswith(
+            f"t/{account['tenant_id']}/patients/{patient['_id']}/visits/{visit_id}/attachments/"
+        )
+        assert storage.objects[key] == ("image/jpeg", b"12345")
+
+        listed = await client.get(
+            f"/api/v1/visits/{visit_id}/attachments",
+            headers=_headers(account),
+        )
+        assert listed.status_code == 200, listed.text
+        assert [row["_id"] for row in listed.json()["data"]["attachments"]] == [attachment_id]
+
+        fresh_url = await client.get(
+            f"/api/v1/visits/{visit_id}/attachments/{attachment_id}/url",
+            headers=_headers(account),
+        )
+        assert fresh_url.status_code == 200, fresh_url.text
+        assert fresh_url.json()["data"]["download"]["url"].startswith("https://r2.test/download/")
+
+        unsupported = await client.post(
+            f"/api/v1/visits/{visit_id}/attachments",
+            files={"file": ("scan.pdf", b"%PDF-1.4", "application/pdf")},
+            headers=_headers(account),
+        )
+        assert unsupported.status_code == 415
+        assert unsupported.json()["data"]["code"] == "unsupported_media_type"
+
+        too_large = await client.post(
+            f"/api/v1/visits/{visit_id}/attachments",
+            files={"file": ("huge.jpg", b"x" * 11, "image/jpeg")},
+            headers=_headers(account),
+        )
+        assert too_large.status_code == 413
+        assert too_large.json()["data"]["code"] == "image_too_large"
+
+        empty = await client.post(
+            f"/api/v1/visits/{visit_id}/attachments",
+            files={"file": ("empty.jpg", b"", "image/jpeg")},
+            headers=_headers(account),
+        )
+        assert empty.status_code == 422
+        assert empty.json()["data"]["code"] == "empty_image"
+
+        closed = await client.post(
+            f"/api/v1/visits/{visit_id}/close",
+            json={"force": False},
+            headers={**_headers(account), "If-Match": '"1"'},
+        )
+        assert closed.status_code == 200, closed.text
+        rejected_after_close = await client.post(
+            f"/api/v1/visits/{visit_id}/attachments",
+            files={"file": ("late.jpg", b"12345", "image/jpeg")},
+            headers=_headers(account),
+        )
+        assert rejected_after_close.status_code == 409
+        assert rejected_after_close.json()["data"]["code"] == "visit_not_open"

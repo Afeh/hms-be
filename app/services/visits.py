@@ -15,10 +15,16 @@ from app.db.tenant_configs import TenantConfigStore
 from app.db.users import UserRepository
 from app.db.visits import VISITS_COLLECTION, VisitRepository
 from app.db.vital_signs import VITAL_SIGNS_COLLECTION, VitalSignsRepository
-from app.models.visit import Visit
-from app.schemas.visit import VisitCreate, VisitResponse, VisitUpdate, visit_datetime
-from app.schemas.vitals import VitalsResponse
+from app.models.visit import Visit, VisitStatus
+from app.schemas.visit import (
+    VisitCreate,
+    VisitResponse,
+    VisitSummaryResponse,
+    VisitUpdate,
+    visit_datetime,
+)
 from app.services.patients import get_patient
+from app.services.vitals import vitals_responses
 from app.utils.pagination import InvalidCursorError
 
 
@@ -167,6 +173,45 @@ async def list_visits_for_patient(
     ], next_cursor
 
 
+async def list_hospital_visits(
+    registry: TenantConnectionRegistry,
+    tenant_id: str,
+    *,
+    status: VisitStatus,
+    limit: int,
+    cursor: str | None,
+) -> tuple[list[VisitSummaryResponse], str | None]:
+    """List every visit in one status across the hospital, newest first."""
+    try:
+        visits, next_cursor = await _visits(registry, tenant_id).list_by_status(
+            status,
+            limit=limit,
+            cursor=cursor,
+        )
+    except InvalidCursorError as exc:
+        raise ApiError(400, "invalid_cursor", "The pagination cursor is invalid") from exc
+
+    patients = {
+        patient.id: patient
+        for patient in await _patients(registry, tenant_id).find_by_ids(
+            {visit.patient_id for visit in visits}
+        )
+    }
+    names = await _clinician_names(
+        registry,
+        tenant_id,
+        {visit.attending_clinician_id for visit in visits},
+    )
+    return [
+        VisitSummaryResponse.from_visit(
+            visit,
+            clinician_name=names.get(visit.attending_clinician_id, "Unknown clinician"),
+            patient=patients.get(visit.patient_id),
+        )
+        for visit in visits
+    ], next_cursor
+
+
 async def get_visit_detail(
     registry: TenantConnectionRegistry,
     tenant_id: str,
@@ -181,7 +226,7 @@ async def get_visit_detail(
     return VisitResponse.from_visit(
         visit,
         clinician_name=name,
-        vitals=[VitalsResponse.from_model(row) for row in vitals],
+        vitals=await vitals_responses(registry, tenant_id, vitals),
     )
 
 
@@ -247,6 +292,7 @@ __all__ = [
     "close_visit",
     "create_visit",
     "get_visit_detail",
+    "list_hospital_visits",
     "list_visits_for_patient",
     "update_visit",
 ]

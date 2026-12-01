@@ -11,6 +11,7 @@ from app.schemas.base import BaseSchema
 from app.schemas.vitals import VitalsResponse
 
 if TYPE_CHECKING:
+    from app.models.patient import Patient
     from app.models.visit import Visit
 
 VisitStatus = Literal["open", "closed", "cancelled"]
@@ -119,6 +120,78 @@ class VisitListResponse(BaseModel):
     next_cursor: str | None = None
 
 
+class VisitPatientRef(BaseModel):
+    """The patient shown on a hospital-wide visit list row."""
+
+    model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
+    id: str = Field(alias="_id")
+    patient_number: str
+    display_name: str
+    has_photo: bool = False
+    photo_updated_at: datetime | None = None
+
+    @classmethod
+    def from_patient(cls, patient: Patient) -> VisitPatientRef:
+        return cls(
+            id=patient.id or "",
+            patient_number=patient.patient_number,
+            display_name=patient.display_name,
+            has_photo=patient.photo_storage_key is not None,
+            photo_updated_at=patient.photo_updated_at,
+        )
+
+
+class VisitSummaryResponse(BaseModel):
+    """A visit plus who it is for, used by the hospital-wide worklist."""
+
+    model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
+    id: str = Field(alias="_id")
+    patient_id: str
+    patient: VisitPatientRef | None = None
+    type: str
+    visit_date: date
+    status: VisitStatus
+    attending_clinician: ClinicianRef
+    reason_for_visit: str | None = None
+    version: int
+    created_at: datetime | None = None
+
+    @classmethod
+    def from_visit(
+        cls,
+        visit: Visit,
+        *,
+        clinician_name: str,
+        patient: Patient | None,
+    ) -> VisitSummaryResponse:
+        return cls(
+            id=visit.id or "",
+            patient_id=visit.patient_id,
+            patient=None if patient is None else VisitPatientRef.from_patient(patient),
+            type=visit.type,
+            visit_date=visit.visit_date.date(),
+            status=visit.status,
+            attending_clinician=ClinicianRef(
+                id=visit.attending_clinician_id,
+                name=clinician_name,
+            ),
+            reason_for_visit=visit.reason_for_visit,
+            version=visit.version,
+            created_at=visit.created_at,
+        )
+
+
+class VisitSummaryListResponse(BaseModel):
+    """One cursor page of hospital-wide visits."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    visits: list[VisitSummaryResponse]
+    next_cursor: str | None = None
+
+
 def visit_datetime(value: date) -> datetime:
     """Store a visit date as UTC midnight, matching the Mongo model."""
     return datetime(value.year, value.month, value.day, tzinfo=UTC)
@@ -129,8 +202,11 @@ __all__ = [
     "VisitClose",
     "VisitCreate",
     "VisitListResponse",
+    "VisitPatientRef",
     "VisitResponse",
     "VisitStatus",
+    "VisitSummaryListResponse",
+    "VisitSummaryResponse",
     "VisitUpdate",
     "visit_datetime",
 ]

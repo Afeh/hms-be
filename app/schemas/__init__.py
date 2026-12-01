@@ -1,6 +1,24 @@
 """Pydantic models shared across modules: the response envelope and errors."""
 
-from app.schemas.auth import LoginRequest, LoginResponse, LoginUser, MeResponse, MeUser
+from app.schemas.attachment import (
+    AttachmentListResponse,
+    AttachmentResponse,
+    DownloadUrlSchema,
+)
+from app.schemas.attachment_capture import (
+    CaptureSessionResponse,
+    CaptureSessionStatusResponse,
+)
+from app.schemas.auth import (
+    LoginRequest,
+    LoginResponse,
+    LoginUser,
+    LogoutResponse,
+    MeResponse,
+    MeUser,
+    RefreshRequest,
+    RefreshResponse,
+)
 from app.schemas.base import BaseSchema, StrictBaseModel
 from app.schemas.envelope import ErrorDetail, error_envelope, success_envelope
 from app.schemas.identity import IdentityResponse, NameSchema
@@ -31,12 +49,18 @@ from app.schemas.vitals import (
 )
 
 __all__ = [
+    "AttachmentListResponse",
+    "AttachmentResponse",
     "BaseSchema",
+    "CaptureSessionResponse",
+    "CaptureSessionStatusResponse",
+    "DownloadUrlSchema",
     "ErrorDetail",
     "IdentityResponse",
     "LoginRequest",
     "LoginResponse",
     "LoginUser",
+    "LogoutResponse",
     "MeResponse",
     "MeUser",
     "NameSchema",
@@ -45,6 +69,8 @@ __all__ = [
     "PatientListResponse",
     "PatientResponse",
     "PatientUpdate",
+    "RefreshRequest",
+    "RefreshResponse",
     "RoleResponse",
     "SessionResponse",
     "StrictBaseModel",

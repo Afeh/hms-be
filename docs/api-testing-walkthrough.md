@@ -6,7 +6,8 @@ Use this with Swagger at `http://127.0.0.1:8000/docs` or with curl.
 - Base URL: `http://127.0.0.1:8000`
 - API prefix: `/api/v1`
 - Demo account: `admin@acme.example` / `Password123!`
-- Protected endpoints need: `Authorization: Bearer <access_token>`
+- Protected endpoints need `Authorization: Bearer <access_token>` or the
+  `hms_access_token` cookie
 - IDs in URLs are Mongo `_id` values, **not** `patient_number` values.
 
 ## Values to capture as you go
@@ -40,13 +41,35 @@ No auth required.
 }
 ```
 
-Copy `data.access_token` into the Swagger **Authorize** dialog as a bearer token, or add it to every request below.
+Copy `data.access_token` into the Swagger **Authorize** dialog as a bearer token,
+or add it to every request below.
+
+Login also sets two HttpOnly cookies: `hms_access_token` for API requests and
+`hms_refresh_token` for rotation. A browser using a cookie jar can call protected
+routes without the `Authorization` header. Keep using the bearer token in Swagger
+if its cookie jar is not enabled.
 
 ### `GET /api/v1/auth/me`
 
-No body. Requires the bearer token.
+No body. Requires the bearer token or access cookie.
 
 Use `data.user._id` as `{admin_user_id}` for the visit body below.
+
+### `POST /api/v1/auth/refresh`
+
+No body required when the refresh cookie is present. Non-browser clients may send:
+
+```json
+{ "refresh_token": "rt_..." }
+```
+
+The old refresh token is invalid immediately. The response contains a rotated
+pair and replaces both cookies.
+
+### `POST /api/v1/auth/logout`
+
+No body. Revokes the current session when the access or refresh token identifies
+it, then expires both cookies. It returns success even if no session matched.
 
 ---
 
@@ -328,6 +351,48 @@ Marked rows still appear in the patient vitals list but are excluded from the vi
 
 ---
 
+## 7. Visit images (Cloudflare R2)
+
+Requires R2 to be configured. Uploading needs `document:capture`; listing and
+refreshing download URLs need `document:read`. The visit must be open.
+
+### `POST /api/v1/visits/{visit_id}/attachments`
+
+Multipart form fields:
+
+| Field | Required | Notes |
+| :-- | :-- | :-- |
+| `file` | Yes | JPEG, PNG, WebP or HEIC image |
+| `caption` | No | Up to 500 characters |
+
+```bash
+curl -X POST \
+  -H "Authorization: Bearer {access_token}" \
+  -F "file=@./wound-left-arm.jpg;type=image/jpeg" \
+  -F "caption=Wound on left forearm" \
+  "http://127.0.0.1:8000/api/v1/visits/{visit_id}/attachments"
+```
+
+The API stores the image in private R2, creates the attachment record and returns
+it as `uploaded` with a fresh `download_url`. Copy `data.attachment._id` as
+`{attachment_id}`. There is no separate upload-URL or completion call.
+
+### `GET /api/v1/visits/{visit_id}/attachments`
+
+Optional `limit` (1–100) and `cursor` query parameters. Each image includes a
+fresh short-lived `download_url`.
+
+### `GET /api/v1/visits/{visit_id}/attachments/{attachment_id}/url`
+
+No body. Returns a fresh short-lived download URL for an uploaded image.
+
+Allowed image types are `image/jpeg`, `image/png`, `image/webp` and `image/heic`;
+the default size limit is 10 MiB. An unsupported type returns
+`415 unsupported_media_type`; an oversized file returns `413 image_too_large`; an
+empty file returns `422 empty_image`.
+
+---
+
 ## Full endpoint checklist
 
 | # | Method and path | Body |
@@ -351,6 +416,11 @@ Marked rows still appear in the patient vitals list but are excluded from the vi
 | 17 | `POST /api/v1/visits/{visit_id}/close` | `{"force": false}` + `If-Match` |
 | 18 | `POST /api/v1/visits/{visit_id}/vitals` | Vitals body |
 | 19 | `PATCH /api/v1/vitals/{vitals_id}` | Entered-in-error body |
+| 20 | `POST /api/v1/visits/{visit_id}/attachments` | Multipart `file` + optional `caption` |
+| 21 | `GET /api/v1/visits/{visit_id}/attachments` | — |
+| 22 | `GET /api/v1/visits/{visit_id}/attachments/{attachment_id}/url` | — |
+| 23 | `POST /api/v1/auth/refresh` | Optional refresh-token body |
+| 24 | `POST /api/v1/auth/logout` | — |
 
 ## Common test order
 
@@ -361,6 +431,8 @@ Marked rows still appear in the patient vitals list but are excluded from the vi
 5. Create a visit with the admin user ID.
 6. Record normal vitals, then list them.
 7. Fetch the visit and confirm the vitals are nested.
-8. Patch the patient and visit with their current ETags.
-9. Close the visit with its current ETag.
-10. Optionally mark a vitals row entered in error before closing.
+8. Optionally attach an image by uploading the file through the API.
+9. Optionally mark a vitals row entered in error.
+10. Patch the patient and visit with their current ETags.
+11. Close the visit with its current ETag.
+12. Optionally call `/auth/refresh` for a rotated pair, then `/auth/logout`.

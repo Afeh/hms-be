@@ -73,6 +73,225 @@
         "title": "AiConfigResponse",
         "type": "object"
       },
+      "AttachmentListResponse": {
+        "description": "One cursor page of images attached to a visit.",
+        "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/AttachmentResponse"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "attachments"
+        ],
+        "title": "AttachmentListResponse",
+        "type": "object"
+      },
+      "AttachmentResponse": {
+        "description": "One visit image, including a usable URL for the current state.",
+        "properties": {
+          "_id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "caption": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caption"
+          },
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "download_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Download Expires At"
+          },
+          "download_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Download Url"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "patient_id": {
+            "title": "Patient Id",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "uploaded"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "uploaded_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploaded At"
+          },
+          "uploaded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploaded By"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "visit_id": {
+            "title": "Visit Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "_id",
+          "visit_id",
+          "patient_id",
+          "filename",
+          "content_type",
+          "size_bytes",
+          "status",
+          "version"
+        ],
+        "title": "AttachmentResponse",
+        "type": "object"
+      },
+      "Body_upload_capture_image_api_v1_capture__token__attachments_post": {
+        "properties": {
+          "caption": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caption"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "Image taken on the phone",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_capture_image_api_v1_capture__token__attachments_post",
+        "type": "object"
+      },
+      "Body_upload_patient_photo_api_v1_patients__patient_id__photo_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "Patient registration photo",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_patient_photo_api_v1_patients__patient_id__photo_post",
+        "type": "object"
+      },
+      "Body_upload_visit_attachment_api_v1_visits__visit_id__attachments_post": {
+        "properties": {
+          "caption": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caption"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "Image file to attach to the visit",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_visit_attachment_api_v1_visits__visit_id__attachments_post",
+        "type": "object"
+      },
       "BrandingConfigResponse": {
         "description": "Branding overrides.",
         "properties": {
@@ -157,6 +376,92 @@
         "title": "BrandingConfigResponse",
         "type": "object"
       },
+      "CaptureSessionResponse": {
+        "description": "A freshly minted link. The token is returned once and never stored in clear.",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          },
+          "uploads": {
+            "default": 0,
+            "title": "Uploads",
+            "type": "integer"
+          },
+          "visit_id": {
+            "title": "Visit Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "token",
+          "visit_id",
+          "expires_at"
+        ],
+        "title": "CaptureSessionResponse",
+        "type": "object"
+      },
+      "CaptureSessionStatusResponse": {
+        "description": "What the phone needs to show: who, which visit, and how many images.",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "patient_name": {
+            "title": "Patient Name",
+            "type": "string"
+          },
+          "patient_number": {
+            "title": "Patient Number",
+            "type": "string"
+          },
+          "uploads": {
+            "title": "Uploads",
+            "type": "integer"
+          },
+          "visit_date": {
+            "format": "date-time",
+            "title": "Visit Date",
+            "type": "string"
+          },
+          "visit_id": {
+            "title": "Visit Id",
+            "type": "string"
+          },
+          "visit_open": {
+            "title": "Visit Open",
+            "type": "boolean"
+          },
+          "visit_type": {
+            "title": "Visit Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "visit_id",
+          "patient_name",
+          "patient_number",
+          "visit_type",
+          "visit_date",
+          "expires_at",
+          "uploads",
+          "visit_open"
+        ],
+        "title": "CaptureSessionStatusResponse",
+        "type": "object"
+      },
       "ClinicianRef": {
         "description": "The clinician shown on a visit response.",
         "properties": {
@@ -200,6 +505,26 @@
           "redis"
         ],
         "title": "Dependencies",
+        "type": "object"
+      },
+      "DownloadUrlSchema": {
+        "description": "A fresh short-lived direct-download URL.",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expires_at"
+        ],
+        "title": "DownloadUrlSchema",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -360,6 +685,18 @@
           "permissions"
         ],
         "title": "LoginUser",
+        "type": "object"
+      },
+      "LogoutResponse": {
+        "description": "The sign-out result; cookies are cleared even when no session matched.",
+        "properties": {
+          "signed_out": {
+            "default": true,
+            "title": "Signed Out",
+            "type": "boolean"
+          }
+        },
+        "title": "LogoutResponse",
         "type": "object"
       },
       "MeResponse": {
@@ -820,6 +1157,11 @@
             "title": "Display Name",
             "type": "string"
           },
+          "has_photo": {
+            "default": false,
+            "title": "Has Photo",
+            "type": "boolean"
+          },
           "last_visit_date": {
             "anyOf": [
               {
@@ -842,6 +1184,18 @@
             },
             "title": "Phones",
             "type": "array"
+          },
+          "photo_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Updated At"
           },
           "registration_date": {
             "format": "date-time",
@@ -1005,6 +1359,11 @@
             "title": "Dob Approximate",
             "type": "boolean"
           },
+          "has_photo": {
+            "default": false,
+            "title": "Has Photo",
+            "type": "boolean"
+          },
           "last_visit_date": {
             "anyOf": [
               {
@@ -1062,6 +1421,18 @@
             },
             "title": "Phones",
             "type": "array"
+          },
+          "photo_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Updated At"
           },
           "registration_date": {
             "format": "date-time",
@@ -1251,6 +1622,261 @@
         "title": "PayerSchema",
         "type": "object"
       },
+      "PlatformLoginRequest": {
+        "additionalProperties": false,
+        "description": "Credentials accepted by ``POST /platform/auth/login``.",
+        "properties": {
+          "email": {
+            "format": "email",
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "PlatformLoginRequest",
+        "type": "object"
+      },
+      "PlatformLoginResponse": {
+        "description": "The successful platform login response payload.",
+        "properties": {
+          "access_token": {
+            "title": "Access Token",
+            "type": "string"
+          },
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "user": {
+            "$ref": "#/components/schemas/PlatformUserOut"
+          }
+        },
+        "required": [
+          "access_token",
+          "expires_in",
+          "user"
+        ],
+        "title": "PlatformLoginResponse",
+        "type": "object"
+      },
+      "PlatformName": {
+        "description": "A person's name in the platform API.",
+        "properties": {
+          "family": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Family",
+            "type": "string"
+          },
+          "given": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Given",
+            "type": "array"
+          }
+        },
+        "required": [
+          "given",
+          "family"
+        ],
+        "title": "PlatformName",
+        "type": "object"
+      },
+      "PlatformNameOut": {
+        "description": "A person's name as returned by the platform API.",
+        "properties": {
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "given": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Given",
+            "type": "array"
+          }
+        },
+        "required": [
+          "given",
+          "family"
+        ],
+        "title": "PlatformNameOut",
+        "type": "object"
+      },
+      "PlatformStaffCreate": {
+        "description": "One staff member to provision inside a tenant.",
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "email": {
+            "format": "email",
+            "title": "Email",
+            "type": "string"
+          },
+          "name": {
+            "$ref": "#/components/schemas/PlatformName"
+          },
+          "password": {
+            "maxLength": 128,
+            "minLength": 12,
+            "title": "Password",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "role_key": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Role Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "name",
+          "role_key",
+          "password"
+        ],
+        "title": "PlatformStaffCreate",
+        "type": "object"
+      },
+      "PlatformTenantCreate": {
+        "description": "Everything needed to provision a hospital.",
+        "properties": {
+          "admin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlatformStaffCreate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "code": {
+            "maxLength": 6,
+            "minLength": 2,
+            "pattern": "^[A-Z0-9]{2,6}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "maxLength": 2,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          },
+          "plan": {
+            "default": "trial",
+            "enum": [
+              "trial",
+              "starter",
+              "professional",
+              "enterprise",
+              "standard"
+            ],
+            "title": "Plan",
+            "type": "string"
+          },
+          "slug": {
+            "maxLength": 40,
+            "minLength": 2,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Slug",
+            "type": "string"
+          },
+          "timezone": {
+            "default": "UTC",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "slug",
+          "code"
+        ],
+        "title": "PlatformTenantCreate",
+        "type": "object"
+      },
+      "PlatformUserOut": {
+        "description": "The signed-in platform user.",
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "$ref": "#/components/schemas/PlatformNameOut"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "name",
+          "roles"
+        ],
+        "title": "PlatformUserOut",
+        "type": "object"
+      },
       "ReadyHealth": {
         "properties": {
           "dependencies": {
@@ -1270,6 +1896,56 @@
           "dependencies"
         ],
         "title": "ReadyHealth",
+        "type": "object"
+      },
+      "RefreshRequest": {
+        "description": "Optional body for non-browser clients; browser clients use the cookie.",
+        "properties": {
+          "refresh_token": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refresh Token"
+          }
+        },
+        "title": "RefreshRequest",
+        "type": "object"
+      },
+      "RefreshResponse": {
+        "description": "A rotated token pair returned by ``POST /auth/refresh``.",
+        "properties": {
+          "access_token": {
+            "title": "Access Token",
+            "type": "string"
+          },
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "refresh_expires_at": {
+            "format": "date-time",
+            "title": "Refresh Expires At",
+            "type": "string"
+          },
+          "refresh_token": {
+            "title": "Refresh Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "access_token",
+          "expires_in",
+          "refresh_token",
+          "refresh_expires_at"
+        ],
+        "title": "RefreshResponse",
         "type": "object"
       },
       "RetentionConfigResponse": {
@@ -1736,6 +2412,47 @@
         "title": "VisitListResponse",
         "type": "object"
       },
+      "VisitPatientRef": {
+        "description": "The patient shown on a hospital-wide visit list row.",
+        "properties": {
+          "_id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "has_photo": {
+            "default": false,
+            "title": "Has Photo",
+            "type": "boolean"
+          },
+          "patient_number": {
+            "title": "Patient Number",
+            "type": "string"
+          },
+          "photo_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Updated At"
+          }
+        },
+        "required": [
+          "_id",
+          "patient_number",
+          "display_name"
+        ],
+        "title": "VisitPatientRef",
+        "type": "object"
+      },
       "VisitResponse": {
         "description": "A visit with its attending clinician and, on detail reads, vitals.",
         "properties": {
@@ -1848,6 +2565,116 @@
           "version"
         ],
         "title": "VisitResponse",
+        "type": "object"
+      },
+      "VisitSummaryListResponse": {
+        "description": "One cursor page of hospital-wide visits.",
+        "properties": {
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "visits": {
+            "items": {
+              "$ref": "#/components/schemas/VisitSummaryResponse"
+            },
+            "title": "Visits",
+            "type": "array"
+          }
+        },
+        "required": [
+          "visits"
+        ],
+        "title": "VisitSummaryListResponse",
+        "type": "object"
+      },
+      "VisitSummaryResponse": {
+        "description": "A visit plus who it is for, used by the hospital-wide worklist.",
+        "properties": {
+          "_id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "attending_clinician": {
+            "$ref": "#/components/schemas/ClinicianRef"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "patient": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VisitPatientRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "patient_id": {
+            "title": "Patient Id",
+            "type": "string"
+          },
+          "reason_for_visit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason For Visit"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "closed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "visit_date": {
+            "format": "date",
+            "title": "Visit Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "_id",
+          "patient_id",
+          "type",
+          "visit_date",
+          "status",
+          "attending_clinician",
+          "version"
+        ],
+        "title": "VisitSummaryResponse",
         "type": "object"
       },
       "VisitUpdate": {
@@ -2160,6 +2987,17 @@
             ],
             "title": "Recorded By"
           },
+          "recorded_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded By Name"
+          },
           "status": {
             "enum": [
               "active",
@@ -2292,6 +3130,28 @@
         ]
       }
     },
+    "/api/v1/auth/logout": {
+      "post": {
+        "description": "Revoke the current session when possible, then expire both auth cookies.",
+        "operationId": "logout_api_v1_auth_logout_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoutResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/me": {
       "get": {
         "description": "Return the authenticated caller's profile, roles and permissions.",
@@ -2311,6 +3171,200 @@
         "summary": "Me",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "description": "Rotate the refresh token from its cookie (or body) and reset both cookies.",
+        "operationId": "refresh_api_v1_auth_refresh_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RefreshRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Refresh",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/capture/{token}": {
+      "delete": {
+        "description": "Let the phone retire the link as soon as it is finished.",
+        "operationId": "close_capture_link_api_v1_capture__token__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "title": "Response Close Capture Link Api V1 Capture  Token  Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Close Capture Link",
+        "tags": [
+          "capture links"
+        ]
+      },
+      "get": {
+        "description": "Describe the visit so the phone page can confirm it has the right link.",
+        "operationId": "get_capture_link_api_v1_capture__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureSessionStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Capture Link",
+        "tags": [
+          "capture links"
+        ]
+      }
+    },
+    "/api/v1/capture/{token}/attachments": {
+      "post": {
+        "description": "Add one image to the visit the link was minted for.",
+        "operationId": "upload_capture_image_api_v1_capture__token__attachments_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_capture_image_api_v1_capture__token__attachments_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/AttachmentResponse"
+                  },
+                  "title": "Response Upload Capture Image Api V1 Capture  Token  Attachments Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Capture Image",
+        "tags": [
+          "capture links"
         ]
       }
     },
@@ -2659,6 +3713,142 @@
         ]
       }
     },
+    "/api/v1/patients/{patient_id}/photo": {
+      "delete": {
+        "description": "Remove a patient's registration photo.",
+        "operationId": "delete_patient_photo_api_v1_patients__patient_id__photo_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "patient_id",
+            "required": true,
+            "schema": {
+              "title": "Patient Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/PatientResponse"
+                  },
+                  "title": "Response Delete Patient Photo Api V1 Patients  Patient Id  Photo Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Patient Photo",
+        "tags": [
+          "patients"
+        ]
+      },
+      "get": {
+        "description": "Stream a patient's photo to an authenticated caller.",
+        "operationId": "get_patient_photo_api_v1_patients__patient_id__photo_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "patient_id",
+            "required": true,
+            "schema": {
+              "title": "Patient Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Patient Photo",
+        "tags": [
+          "patients"
+        ]
+      },
+      "post": {
+        "description": "Upload or replace a patient's registration photo.",
+        "operationId": "upload_patient_photo_api_v1_patients__patient_id__photo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "patient_id",
+            "required": true,
+            "schema": {
+              "title": "Patient Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_patient_photo_api_v1_patients__patient_id__photo_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/PatientResponse"
+                  },
+                  "title": "Response Upload Patient Photo Api V1 Patients  Patient Id  Photo Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Patient Photo",
+        "tags": [
+          "patients"
+        ]
+      }
+    },
     "/api/v1/patients/{patient_id}/visits": {
       "get": {
         "description": "List a patient's visits newest first.",
@@ -2906,6 +4096,279 @@
         ]
       }
     },
+    "/api/v1/platform/auth/login": {
+      "post": {
+        "description": "Authenticate a platform user and issue a platform-realm access token.",
+        "operationId": "platform_login_api_v1_platform_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformLoginResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Platform Login",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/api/v1/platform/auth/me": {
+      "get": {
+        "description": "Return the signed-in platform user.",
+        "operationId": "platform_me_api_v1_platform_auth_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformUserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Platform Me",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/api/v1/platform/tenants": {
+      "get": {
+        "description": "List every hospital on the platform with staff and patient counts.",
+        "operationId": "list_tenants_api_v1_platform_tenants_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Tenants Api V1 Platform Tenants Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Tenants",
+        "tags": [
+          "platform"
+        ]
+      },
+      "post": {
+        "description": "Provision a hospital: config, default roles and an optional first admin.",
+        "operationId": "create_tenant_api_v1_platform_tenants_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformTenantCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Tenant Api V1 Platform Tenants Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Tenant",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/api/v1/platform/tenants/{tenant_id}/roles": {
+      "get": {
+        "description": "List a hospital's roles so staff can be provisioned against one.",
+        "operationId": "list_tenant_roles_api_v1_platform_tenants__tenant_id__roles_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Tenant Roles Api V1 Platform Tenants  Tenant Id  Roles Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Tenant Roles",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/api/v1/platform/tenants/{tenant_id}/staff": {
+      "get": {
+        "description": "List a hospital's staff members and their roles.",
+        "operationId": "list_tenant_staff_api_v1_platform_tenants__tenant_id__staff_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Tenant Staff Api V1 Platform Tenants  Tenant Id  Staff Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Tenant Staff",
+        "tags": [
+          "platform"
+        ]
+      },
+      "post": {
+        "description": "Create a staff account and membership inside the hospital.",
+        "operationId": "create_tenant_staff_api_v1_platform_tenants__tenant_id__staff_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformStaffCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Tenant Staff Api V1 Platform Tenants  Tenant Id  Staff Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Tenant Staff",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
     "/api/v1/tenant": {
       "get": {
         "description": "Return the calling tenant's profile.\n\nThe tenant ID comes from the verified request context (set by authentication\nmiddleware or by ``run_as_system`` in tests).  A missing context means the\nrequest was not authenticated and returns 401.",
@@ -3017,6 +4480,83 @@
         "summary": "Patch Tenant Config",
         "tags": [
           "tenant-config"
+        ]
+      }
+    },
+    "/api/v1/visits": {
+      "get": {
+        "description": "List hospital-wide visits in one status, newest first (default open).",
+        "operationId": "get_hospital_visits_api_v1_visits_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "open",
+              "enum": [
+                "open",
+                "closed",
+                "cancelled"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitSummaryListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Hospital Visits",
+        "tags": [
+          "visits"
         ]
       }
     },
@@ -3135,6 +4675,291 @@
         "summary": "Patch Visit",
         "tags": [
           "visits"
+        ]
+      }
+    },
+    "/api/v1/visits/{visit_id}/attachments": {
+      "get": {
+        "description": "List a visit's images oldest first, each with a usable URL.",
+        "operationId": "get_visit_attachments_api_v1_visits__visit_id__attachments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "required": true,
+            "schema": {
+              "title": "Visit Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Visit Attachments",
+        "tags": [
+          "visit attachments"
+        ]
+      },
+      "post": {
+        "description": "Upload an image through the API and attach it to an open visit.",
+        "operationId": "upload_visit_attachment_api_v1_visits__visit_id__attachments_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "required": true,
+            "schema": {
+              "title": "Visit Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_visit_attachment_api_v1_visits__visit_id__attachments_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/AttachmentResponse"
+                  },
+                  "title": "Response Upload Visit Attachment Api V1 Visits  Visit Id  Attachments Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Visit Attachment",
+        "tags": [
+          "visit attachments"
+        ]
+      }
+    },
+    "/api/v1/visits/{visit_id}/attachments/{attachment_id}/url": {
+      "get": {
+        "description": "Return a fresh short-lived download URL for an uploaded image.",
+        "operationId": "get_visit_attachment_url_api_v1_visits__visit_id__attachments__attachment_id__url_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "required": true,
+            "schema": {
+              "title": "Visit Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "title": "Attachment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/DownloadUrlSchema"
+                  },
+                  "title": "Response Get Visit Attachment Url Api V1 Visits  Visit Id  Attachments  Attachment Id  Url Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Visit Attachment Url",
+        "tags": [
+          "visit attachments"
+        ]
+      }
+    },
+    "/api/v1/visits/{visit_id}/capture-sessions": {
+      "post": {
+        "description": "Mint a short-lived link a phone can use to add images to this visit.",
+        "operationId": "create_visit_capture_session_api_v1_visits__visit_id__capture_sessions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "required": true,
+            "schema": {
+              "title": "Visit Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/CaptureSessionResponse"
+                  },
+                  "title": "Response Create Visit Capture Session Api V1 Visits  Visit Id  Capture Sessions Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Visit Capture Session",
+        "tags": [
+          "visit attachments"
+        ]
+      }
+    },
+    "/api/v1/visits/{visit_id}/capture-sessions/{session_id}": {
+      "delete": {
+        "description": "Stop the link from accepting more images.",
+        "operationId": "close_visit_capture_session_api_v1_visits__visit_id__capture_sessions__session_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "required": true,
+            "schema": {
+              "title": "Visit Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "title": "Response Close Visit Capture Session Api V1 Visits  Visit Id  Capture Sessions  Session Id  Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Close Visit Capture Session",
+        "tags": [
+          "visit attachments"
         ]
       }
     },

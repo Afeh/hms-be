@@ -23,6 +23,7 @@ from app.services.vitals import (
     list_vitals_for_patient,
     mark_vitals_entered_in_error,
     vitals_response,
+    vitals_responses,
 )
 from app.utils.etag import set_etag
 
@@ -52,7 +53,7 @@ async def record_vitals(
     tenant_id = _require_tenant_id()
     vitals = await create_vitals(registry, tenant_id, visit_id, body)
     set_etag(response, vitals.version)
-    return {"vitals": vitals_response(vitals)}
+    return {"vitals": await vitals_response(registry, tenant_id, vitals)}
 
 
 @router.get(
@@ -82,7 +83,7 @@ async def get_patient_vitals(
         cursor=cursor,
     )
     return VitalsListResponse(
-        vitals=[vitals_response(row) for row in vitals],
+        vitals=await vitals_responses(registry, tenant_id, vitals),
         next_cursor=next_cursor,
     )
 
@@ -107,7 +108,7 @@ async def patch_vitals(
         body.reason,
     )
     set_etag(response, vitals.version)
-    return {"vitals": vitals_response(vitals)}
+    return {"vitals": await vitals_response(registry, tenant_id, vitals)}
 
 
 __all__ = ["router"]

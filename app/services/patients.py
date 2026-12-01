@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import logging
 import re
+import secrets
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
@@ -27,7 +29,11 @@ from app.schemas.patient import (
     PatientResponse,
     PatientUpdate,
 )
+from app.services.attachments import ALLOWED_IMAGE_TYPES
+from app.services.storage import DownloadedObject, Storage, StorageUnavailableError
 from app.utils.pagination import InvalidCursorError
+
+logger = logging.getLogger(__name__)
 
 MAX_PATIENT_NUMBER_ATTEMPTS = 5
 
@@ -247,6 +253,131 @@ async def update_patient(
     return await repo.update_versioned(patient_id, changes, expected_version)
 
 
+def _photo_key(tenant_id: str, patient_id: str) -> str:
+    """A tenant-prefixed key containing no user-supplied path segments."""
+    return f"t/{tenant_id}/patients/{patient_id}/photo/{secrets.token_urlsafe(24)}"
+
+
+def _photo_content_type(value: str | None) -> str:
+    normalised = (value or "").split(";", 1)[0].strip().lower()
+    if normalised not in ALLOWED_IMAGE_TYPES:
+        raise ApiError(
+            415,
+            "unsupported_media_type",
+            "Only JPEG, PNG, WebP and HEIC images are supported",
+        )
+    return normalised
+
+
+def _storage_unavailable() -> ApiError:
+    return ApiError(503, "dependency_unavailable", "Object storage is unavailable")
+
+
+async def _delete_photo_quietly(storage: Storage, key: str) -> None:
+    """Best-effort cleanup of an object the patient no longer references."""
+    try:
+        await storage.delete_object(key=key)
+    except StorageUnavailableError:
+        logger.warning("could not delete unreferenced patient photo", extra={"storage_key": key})
+
+
+async def set_patient_photo(
+    registry: TenantConnectionRegistry,
+    tenant_id: str,
+    patient_id: str,
+    *,
+    content_type: str | None,
+    data: bytes,
+    storage: Storage,
+    max_image_bytes: int,
+) -> Patient:
+    """Store a registration photo and point the patient record at it."""
+    repo = _repository(registry, tenant_id)
+    patient = await repo.get(patient_id)
+    if patient is None:
+        raise ApiError(404, "not_found", "Patient not found")
+
+    normalised_type = _photo_content_type(content_type)
+    if not data:
+        raise ApiError(422, "empty_image", "The uploaded image is empty")
+    if len(data) > max_image_bytes:
+        raise ApiError(
+            413,
+            "image_too_large",
+            "The image exceeds the configured size limit",
+            data={"max_bytes": max_image_bytes},
+        )
+
+    key = _photo_key(tenant_id, patient_id)
+    try:
+        await storage.upload_object(key=key, content_type=normalised_type, data=data)
+    except StorageUnavailableError as exc:
+        raise _storage_unavailable() from exc
+
+    try:
+        updated = await repo.set_photo(
+            patient_id,
+            storage_key=key,
+            content_type=normalised_type,
+            size_bytes=len(data),
+            updated_at=datetime.now(UTC),
+        )
+    except Exception:
+        await _delete_photo_quietly(storage, key)
+        raise
+    if updated is None:
+        await _delete_photo_quietly(storage, key)
+        raise ApiError(404, "not_found", "Patient not found")
+
+    if patient.photo_storage_key:
+        await _delete_photo_quietly(storage, patient.photo_storage_key)
+    return updated
+
+
+async def remove_patient_photo(
+    registry: TenantConnectionRegistry,
+    tenant_id: str,
+    patient_id: str,
+    storage: Storage,
+) -> Patient:
+    """Detach a patient's photo and delete the stored object."""
+    repo = _repository(registry, tenant_id)
+    patient = await repo.get(patient_id)
+    if patient is None:
+        raise ApiError(404, "not_found", "Patient not found")
+    if patient.photo_storage_key is None:
+        return patient
+
+    updated = await repo.clear_photo(patient_id)
+    if updated is None:
+        raise ApiError(404, "not_found", "Patient not found")
+    await _delete_photo_quietly(storage, patient.photo_storage_key)
+    return updated
+
+
+async def read_patient_photo(
+    registry: TenantConnectionRegistry,
+    tenant_id: str,
+    patient_id: str,
+    storage: Storage,
+) -> tuple[DownloadedObject, str, datetime]:
+    """Read a patient's photo bytes plus the media type and update time."""
+    patient = await _repository(registry, tenant_id).get(patient_id)
+    if patient is None:
+        raise ApiError(404, "not_found", "Patient not found")
+    if patient.photo_storage_key is None:
+        raise ApiError(404, "photo_not_found", "This patient does not have a photo")
+    try:
+        downloaded = await storage.get_object(key=patient.photo_storage_key)
+    except StorageUnavailableError as exc:
+        raise _storage_unavailable() from exc
+    return (
+        downloaded,
+        patient.photo_content_type or downloaded.content_type or "application/octet-stream",
+        patient.photo_updated_at or datetime.now(UTC),
+    )
+
+
 def patient_response(patient: Patient) -> PatientResponse:
     return PatientResponse.from_patient(patient, patient_age(patient.date_of_birth))
 
@@ -263,6 +394,9 @@ __all__ = [
     "patient_display_name",
     "patient_list_item",
     "patient_response",
+    "read_patient_photo",
     "register_patient",
+    "remove_patient_photo",
+    "set_patient_photo",
     "update_patient",
 ]

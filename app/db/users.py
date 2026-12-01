@@ -8,6 +8,7 @@ reason, and always filters by the identity ID.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import UTC, datetime
 
 from bson import ObjectId
@@ -27,6 +28,22 @@ class UserRepository(TenantRepository[User]):
 
     async def find_by_identity(self, identity_id: str) -> User | None:
         return await self.find_one({"identity_id": identity_id})
+
+    async def find_by_ids(self, user_ids: Iterable[str]) -> list[User]:
+        """Resolve several memberships in one query for name lookups."""
+        object_ids = []
+        seen: set[ObjectId] = set()
+        for value in user_ids:
+            object_id = _object_id(value)
+            if object_id is not None and object_id not in seen:
+                seen.add(object_id)
+                object_ids.append(object_id)
+        if not object_ids:
+            return []
+        documents = await self._collection.find(
+            {"_id": {"$in": object_ids}, "deleted_at": None}
+        ).to_list(length=len(object_ids))
+        return [User.model_validate(document) for document in documents]
 
 
 class MembershipStore:

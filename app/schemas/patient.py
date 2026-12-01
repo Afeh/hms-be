@@ -149,6 +149,8 @@ class PatientResponse(BaseModel):
     display_name: str
     age_years: int
     last_visit_date: datetime | None = None
+    has_photo: bool = False
+    photo_updated_at: datetime | None = None
     version: int
     created_at: datetime | None = None
     updated_at: datetime | None = None
@@ -185,6 +187,8 @@ class PatientResponse(BaseModel):
             display_name=patient.display_name,
             age_years=age_years,
             last_visit_date=patient.last_visit_date,
+            has_photo=patient.photo_storage_key is not None,
+            photo_updated_at=patient.photo_updated_at,
             version=patient.version,
             created_at=patient.created_at,
             updated_at=patient.updated_at,
@@ -205,6 +209,8 @@ class PatientListItem(BaseModel):
     phones: list[str]
     registration_date: datetime
     last_visit_date: datetime | None = None
+    has_photo: bool = False
+    photo_updated_at: datetime | None = None
     version: int
 
     @classmethod
@@ -219,6 +225,8 @@ class PatientListItem(BaseModel):
             phones=patient.phones,
             registration_date=patient.registration_date,
             last_visit_date=patient.last_visit_date,
+            has_photo=patient.photo_storage_key is not None,
+            photo_updated_at=patient.photo_updated_at,
             version=patient.version,
         )
 

@@ -6,6 +6,7 @@ identity ID or the normalised email; there is no ambient tenant scope to rely on
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -41,6 +42,22 @@ class IdentityRepository:
         """The single query login uses, keyed by the normalised email."""
         document = await self._collection.find_one({"email_normalized": normalize_email(email)})
         return None if document is None else Identity.model_validate(document)
+
+    async def find_by_ids(self, identity_ids: Iterable[str]) -> list[Identity]:
+        """Resolve several identities in one query for name lookups."""
+        object_ids = []
+        seen: set[ObjectId] = set()
+        for value in identity_ids:
+            object_id = _object_id(value)
+            if object_id is not None and object_id not in seen:
+                seen.add(object_id)
+                object_ids.append(object_id)
+        if not object_ids:
+            return []
+        documents = await self._collection.find({"_id": {"$in": object_ids}}).to_list(
+            length=len(object_ids)
+        )
+        return [Identity.model_validate(document) for document in documents]
 
     async def create(self, identity: Identity) -> Identity:
         try:

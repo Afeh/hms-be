@@ -4,7 +4,7 @@ Creates:
   - Two tenants: "acme" (US/Eastern) and "beta" (Europe/London)
   - One config document per tenant (issue 0011)
   - Five default roles per tenant (10 roles total)
-  - One Hospital Administrator identity for each tenant with MFA disabled
+  - One staff identity per role for each tenant with MFA disabled
 
 Refuses to run in production. Safe to run repeatedly without creating duplicates.
 """
@@ -15,7 +15,6 @@ import sys
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from bson import ObjectId
 from pymongo import MongoClient
 
 from app.core.config import get_settings
@@ -91,6 +90,99 @@ SAMPLE_PATIENTS: dict[str, list[dict[str, Any]]] = {
             "phone": "+2347066789012",
             "city": "Kano",
             "state": "Kano",
+        },
+    ],
+}
+
+STAFF_DATA: dict[str, list[dict[str, Any]]] = {
+    "acme": [
+        {
+            "email": "maya.chen@acme.example",
+            "legacy_email": "doctor@acme.example",
+            "given": "Maya",
+            "family": "Chen",
+            "role": "doctor",
+        },
+        {
+            "email": "james.okafor@acme.example",
+            "given": "James",
+            "family": "Okafor",
+            "role": "doctor",
+        },
+        {
+            "email": "daniel.osei@acme.example",
+            "legacy_email": "nurse@acme.example",
+            "given": "Daniel",
+            "family": "Osei",
+            "role": "nurse",
+        },
+        {
+            "email": "grace.mensah@acme.example",
+            "given": "Grace",
+            "family": "Mensah",
+            "role": "nurse",
+        },
+        {
+            "email": "aisha.bello@acme.example",
+            "given": "Aisha",
+            "family": "Bello",
+            "role": "nurse",
+        },
+        {
+            "email": "priya.nair@acme.example",
+            "legacy_email": "records@acme.example",
+            "given": "Priya",
+            "family": "Nair",
+            "role": "records_clerk",
+        },
+        {
+            "email": "samuel.adeyemi@acme.example",
+            "legacy_email": "director@acme.example",
+            "given": "Samuel",
+            "family": "Adeyemi",
+            "role": "medical_director",
+        },
+    ],
+    "beta": [
+        {
+            "email": "amelia.hart@beta.example",
+            "legacy_email": "doctor@beta.example",
+            "given": "Amelia",
+            "family": "Hart",
+            "role": "doctor",
+        },
+        {
+            "email": "ethan.cross@beta.example",
+            "given": "Ethan",
+            "family": "Cross",
+            "role": "doctor",
+        },
+        {
+            "email": "noah.bennett@beta.example",
+            "legacy_email": "nurse@beta.example",
+            "given": "Noah",
+            "family": "Bennett",
+            "role": "nurse",
+        },
+        {
+            "email": "isla.morgan@beta.example",
+            "given": "Isla",
+            "family": "Morgan",
+            "role": "nurse",
+        },
+        {
+            "email": "sofia.reyes@beta.example",
+            "legacy_email": "records@beta.example",
+            "given": "Sofia",
+            "family": "Reyes",
+            "role": "records_clerk",
+        },
+        {
+            "email": "liam.foster@beta.example",
+            "legacy_email": "director@beta.example",
+            "given": "Liam",
+            "family": "Foster",
+            "role": "medical_director",
         },
     ],
 }
@@ -176,6 +268,83 @@ def _seed_patients(
         )
         numbers.append(patient_number)
     return numbers
+
+
+def _upsert_member(
+    db: Any,
+    *,
+    tenant_id: str,
+    email: str,
+    name: dict[str, Any],
+    role_ids: list[str],
+    now: datetime,
+    previous_email: str | None = None,
+) -> str:
+    """Create or refresh one identity and its tenant membership.
+
+    ``previous_email`` lets the dev seed rename the old generic role accounts to
+    their person's address without creating a second identity.
+    """
+    email_normalized = normalize_email(email)
+    identity_fields = {
+        "email": email,
+        "email_normalized": email_normalized,
+        "name": name,
+        "password_hash": hash_password(ADMIN_PASSWORD),
+        "password_changed_at": now,
+        "mfa": {"enabled": False, "recovery_code_hashes": []},
+        "status": "active",
+        "email_verified_at": now,
+        "failed_login_count": 0,
+        "updated_at": now,
+    }
+    existing_identity = db["identities"].find_one({"email_normalized": email_normalized})
+    if existing_identity is None and previous_email is not None:
+        existing_identity = db["identities"].find_one(
+            {"email_normalized": normalize_email(previous_email)}
+        )
+    if existing_identity is None:
+        id_res = db["identities"].insert_one({**identity_fields, "created_at": now})
+        identity_id = id_res.inserted_id
+    else:
+        identity_id = existing_identity["_id"]
+        db["identities"].update_one(
+            {"_id": identity_id},
+            {"$set": identity_fields, "$unset": {"locked_until": ""}},
+        )
+    identity_id_str = str(identity_id)
+
+    existing_user = db["users"].find_one(
+        {
+            "tenant_id": tenant_id,
+            "identity_id": {"$in": [identity_id, identity_id_str]},
+        }
+    )
+    if existing_user is None:
+        user_result = db["users"].insert_one(
+            {
+                "tenant_id": tenant_id,
+                "identity_id": identity_id_str,
+                "role_ids": role_ids,
+                "status": "active",
+                "perm_version": 1,
+                "version": 1,
+                "created_at": now,
+            }
+        )
+        return str(user_result.inserted_id)
+
+    db["users"].update_one(
+        {"_id": existing_user["_id"]},
+        {
+            "$set": {
+                "identity_id": identity_id_str,
+                "role_ids": role_ids,
+                "status": "active",
+            }
+        },
+    )
+    return str(existing_user["_id"])
 
 
 def _seed_visits(
@@ -267,7 +436,7 @@ def seed() -> int:
         now = datetime.now(UTC)
 
         with run_as_system("scripts/seed.py"):
-            summary: list[dict[str, str]] = []
+            summary: list[dict[str, Any]] = []
 
             for t_spec in TENANTS_DATA:
                 slug = str(t_spec["slug"])
@@ -358,7 +527,7 @@ def seed() -> int:
 
                 # 3. Upsert Roles. Templates are code-owned (issue 0017), so an
                 # existing role is updated in place to match the catalogue.
-                admin_role_id: ObjectId | None = None
+                role_ids_by_key: dict[str, str] = {}
                 for template in DEFAULT_ROLE_TEMPLATES:
                     role_doc: dict[str, Any] = {
                         "tenant_id": tenant_id,
@@ -389,78 +558,46 @@ def seed() -> int:
                             },
                         )
                         role_id = existing_role["_id"]
-                    if template.key == "hospital_admin":
-                        admin_role_id = role_id
+                    role_ids_by_key[template.key] = str(role_id)
 
-                # 4. Upsert Admin Identity with the same argon2id helper login uses.
+                # 4. Upsert the Admin and one staff member per remaining role.
                 admin_email = str(t_spec["admin_email"])
-                admin_email_normalized = normalize_email(admin_email)
                 admin_name = t_spec["admin_name"]
                 if isinstance(admin_name, dict):
                     given = admin_name.get("given")
-                    admin_name = {
+                    name = {
                         "given": [given] if isinstance(given, str) else given,
                         "family": admin_name.get("family"),
                     }
-                existing_identity = db["identities"].find_one(
-                    {"email_normalized": admin_email_normalized}
-                )
-                identity_fields = {
-                    "email": admin_email,
-                    "email_normalized": admin_email_normalized,
-                    "name": admin_name,
-                    "password_hash": hash_password(ADMIN_PASSWORD),
-                    "password_changed_at": now,
-                    "mfa": {"enabled": False, "recovery_code_hashes": []},
-                    "status": "active",
-                    "email_verified_at": now,
-                    "failed_login_count": 0,
-                    "updated_at": now,
-                }
-                if existing_identity is None:
-                    identity_doc = {**identity_fields, "created_at": now}
-                    id_res = db["identities"].insert_one(identity_doc)
-                    identity_id = id_res.inserted_id
                 else:
-                    identity_id = existing_identity["_id"]
-                    db["identities"].update_one(
-                        {"_id": identity_id},
-                        {"$set": identity_fields, "$unset": {"locked_until": ""}},
-                    )
-                identity_id_str = str(identity_id)
+                    name = admin_name
+                admin_user_id = _upsert_member(
+                    db,
+                    tenant_id=tenant_id,
+                    email=admin_email,
+                    name=name,
+                    role_ids=[role_ids_by_key["hospital_admin"]],
+                    now=now,
+                )
 
-                # 5. Upsert User Membership. References are stored as strings so
-                # the models and API agree; old ObjectId refs are normalised here.
-                existing_user = db["users"].find_one(
-                    {
-                        "tenant_id": tenant_id,
-                        "identity_id": {"$in": [identity_id, identity_id_str]},
-                    }
-                )
-                role_ids = [str(admin_role_id)] if admin_role_id else []
-                if existing_user is None:
-                    user_doc = {
-                        "tenant_id": tenant_id,
-                        "identity_id": identity_id_str,
-                        "role_ids": role_ids,
-                        "status": "active",
-                        "perm_version": 1,
-                        "version": 1,
-                        "created_at": now,
-                    }
-                    user_result = db["users"].insert_one(user_doc)
-                    admin_user_id = str(user_result.inserted_id)
-                else:
-                    admin_user_id = str(existing_user["_id"])
-                    db["users"].update_one(
-                        {"_id": existing_user["_id"]},
+                staff_summary: list[dict[str, str]] = []
+                for staff in STAFF_DATA.get(slug, []):
+                    role_key = staff["role"]
+                    _upsert_member(
+                        db,
+                        tenant_id=tenant_id,
+                        email=staff["email"],
+                        name={"given": [staff["given"]], "family": staff["family"]},
+                        role_ids=[role_ids_by_key[role_key]],
+                        now=now,
+                        previous_email=staff.get("legacy_email"),
+                    )
+                    staff_summary.append(
                         {
-                            "$set": {
-                                "identity_id": identity_id_str,
-                                "role_ids": role_ids,
-                                "status": "active",
-                            }
-                        },
+                            "email": staff["email"],
+                            "name": f"{staff['given']} {staff['family']}",
+                            "role": role_key,
+                        }
                     )
 
                 sample_numbers = _seed_patients(db, tenant_id, slug, code, now)
@@ -479,6 +616,7 @@ def seed() -> int:
                         "sample_visit_ids": ", ".join(sample_visit_ids),
                         "admin_email": admin_email,
                         "admin_password": ADMIN_PASSWORD,
+                        "staff": staff_summary,
                     }
                 )
 
@@ -492,6 +630,8 @@ def seed() -> int:
             print(f"  Seeded Visits:     {s['sample_visit_ids']}")
             print(f"  Admin Email:       {s['admin_email']}")
             print(f"  Admin Password:    {s['admin_password']}")
+            for staff in s["staff"]:
+                print(f"  Staff:             {staff['name']} - {staff['email']} ({staff['role']})")
 
         return 0
     finally:

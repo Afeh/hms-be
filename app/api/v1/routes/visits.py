@@ -16,12 +16,15 @@ from app.schemas.visit import (
     VisitCreate,
     VisitListResponse,
     VisitResponse,
+    VisitStatus,
+    VisitSummaryListResponse,
     VisitUpdate,
 )
 from app.services.visits import (
     close_visit,
     create_visit,
     get_visit_detail,
+    list_hospital_visits,
     list_visits_for_patient,
     update_visit,
 )
@@ -79,6 +82,29 @@ async def get_patient_visits(
         cursor=cursor,
     )
     return VisitListResponse(visits=visits, next_cursor=next_cursor)
+
+
+@router.get(
+    "/visits",
+    dependencies=[Depends(require_permission("visit:read"))],
+)
+@response_message("Visits retrieved successfully")
+async def get_hospital_visits(
+    registry: Annotated[TenantConnectionRegistry, Depends(get_registry)],
+    status: VisitStatus = "open",
+    limit: Annotated[int, Query(ge=1, le=100)] = 25,
+    cursor: str | None = None,
+) -> VisitSummaryListResponse:
+    """List hospital-wide visits in one status, newest first (default open)."""
+    tenant_id = _require_tenant_id()
+    visits, next_cursor = await list_hospital_visits(
+        registry,
+        tenant_id,
+        status=status,
+        limit=limit,
+        cursor=cursor,
+    )
+    return VisitSummaryListResponse(visits=visits, next_cursor=next_cursor)
 
 
 @router.get(

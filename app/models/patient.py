@@ -82,6 +82,12 @@ class Patient(TenantDocument):
     paper_file: bool = False
     display_name: str
     last_visit_date: datetime | None = None
+    # Registration photo, stored privately in object storage. The API serves it
+    # through an authenticated endpoint, so never expose the key to clients.
+    photo_storage_key: str | None = None
+    photo_content_type: str | None = None
+    photo_size_bytes: int | None = None
+    photo_updated_at: datetime | None = None
 
 
 __all__ = [

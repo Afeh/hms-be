@@ -14,6 +14,7 @@ from app.models.vital_signs import VitalSigns, VitalWarning
 from app.schemas.envelope import ErrorDetail
 from app.schemas.vitals import VitalsCreate, VitalsResponse
 from app.services.patients import get_patient
+from app.services.staff import staff_display_names
 from app.utils.pagination import InvalidCursorError
 
 _MEASUREMENT_FIELDS = (
@@ -239,8 +240,31 @@ async def mark_vitals_entered_in_error(
         ) from exc
 
 
-def vitals_response(vitals: VitalSigns) -> VitalsResponse:
-    return VitalsResponse.from_model(vitals)
+async def vitals_response(
+    registry: TenantConnectionRegistry,
+    tenant_id: str,
+    vitals: VitalSigns,
+) -> VitalsResponse:
+    """One vitals payload with its recorder's display name resolved."""
+    responses = await vitals_responses(registry, tenant_id, [vitals])
+    return responses[0]
+
+
+async def vitals_responses(
+    registry: TenantConnectionRegistry,
+    tenant_id: str,
+    vitals: list[VitalSigns],
+) -> list[VitalsResponse]:
+    """Vitals payloads with recorder names resolved in one batch."""
+    recorder_ids = {row.recorded_by for row in vitals if row.recorded_by}
+    names = await staff_display_names(registry, tenant_id, recorder_ids)
+    return [
+        VitalsResponse.from_model(
+            row,
+            recorded_by_name=names.get(row.recorded_by) if row.recorded_by else None,
+        )
+        for row in vitals
+    ]
 
 
 __all__ = [
@@ -250,4 +274,5 @@ __all__ = [
     "mark_vitals_entered_in_error",
     "validate_measurements",
     "vitals_response",
+    "vitals_responses",
 ]

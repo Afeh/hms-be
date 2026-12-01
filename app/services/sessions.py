@@ -185,6 +185,13 @@ async def rotate_refresh_token(
             mfa=False,
         ),
     )
+    # A refresh proves activity, so it should also keep the session alive.
+    await touch_session_if_stale(
+        registry,
+        session,
+        idle_timeout_seconds=settings.session_idle_timeout_seconds,
+        now=rotated_at,
+    )
     return IssuedSession(
         access_token=access_token,
         expires_in=expires_in,
@@ -207,6 +214,21 @@ async def revoke_session(
     return await SessionStore(registry).revoke(tenant_id, session_id, reason=reason, now=now)
 
 
+async def revoke_refresh_token(
+    registry: TenantConnectionRegistry,
+    raw_refresh_token: str,
+    *,
+    reason: RevokedReason = "logout",
+    now: datetime | None = None,
+) -> bool:
+    """Revoke the session owning a refresh token; useful when the access token expired."""
+    store = SessionStore(registry)
+    presented = await store.find_refresh_token(hash_opaque_token(raw_refresh_token))
+    if presented is None:
+        return False
+    return await store.revoke(presented.tenant_id, presented.session_id, reason=reason, now=now)
+
+
 async def revoke_all_for_identity(
     registry: TenantConnectionRegistry,
     identity_id: str,
@@ -221,21 +243,32 @@ async def touch_session_if_stale(
     registry: TenantConnectionRegistry,
     session: Session,
     *,
+    idle_timeout_seconds: int,
     now: datetime | None = None,
 ) -> None:
-    """Write ``last_seen_at`` at most once a minute."""
+    """Slide the idle deadline and write ``last_seen_at`` at most once a minute."""
     touched_at = now or datetime.now(UTC)
     if (touched_at - session.last_seen_at).total_seconds() < 60:
         return
     if session.id is None:
         return
-    await SessionStore(registry).touch(session.tenant_id, session.id, now=touched_at)
+    idle_expires_at = min(
+        touched_at + timedelta(seconds=idle_timeout_seconds),
+        session.absolute_expires_at,
+    )
+    await SessionStore(registry).touch(
+        session.tenant_id,
+        session.id,
+        idle_expires_at=idle_expires_at,
+        now=touched_at,
+    )
 
 
 __all__ = [
     "IssuedSession",
     "create_session",
     "revoke_all_for_identity",
+    "revoke_refresh_token",
     "revoke_session",
     "rotate_refresh_token",
     "touch_session_if_stale",

@@ -49,6 +49,24 @@ PY
 The data directory is `.mongo/` (gitignored). Stop it with Ctrl-C in the terminal
 that started it, or `taskkill //PID <pid> //F`.
 
+Redis has no native Windows build in this setup, so use the `redis-server` that
+is already installed in WSL Ubuntu. WSL shuts the distro down when idle, which
+stops Redis too, so keep the VM alive with `sleep infinity`:
+
+```bash
+wsl -d Ubuntu -u root --exec bash -c "service redis-server start; exec sleep infinity"
+```
+
+Verify both dependencies (expected: `"status":"ok"`):
+
+```bash
+wsl -d Ubuntu -e redis-cli ping            # PONG
+curl -s http://127.0.0.1:8000/api/v1/health/ready
+```
+
+If you use a different Redis (Docker, Memurai, etc.), point `REDIS_URL` in `.env`
+at it instead.
+
 ## Run
 
 ```bash
@@ -59,6 +77,33 @@ uv run celery -A app.worker beat -l info      # scheduled queues
 - The OpenAPI contract (`openapi.json` at the repo root) is generated from the
   installed routes, so commit it and regenerate it with
   `uv run python scripts/export_openapi.py` whenever a route changes.
+
+## Browser sessions (cookies)
+
+`POST /api/v1/auth/login` returns the token pair in JSON and also sets two
+HttpOnly cookies: `hms_access_token` and `hms_refresh_token`. Authenticated
+routes accept either `Authorization: Bearer <token>` or the access cookie, so a
+browser client can omit the header entirely.
+
+- `POST /api/v1/auth/refresh` rotates the pair using the refresh cookie and
+  replaces both cookies. Non-browser clients may send
+  `{"refresh_token": "rt_..."}` in the body instead.
+- `POST /api/v1/auth/logout` revokes the session when it can identify one and
+  expires both cookies.
+- The refresh cookie is capped by the session's absolute lifetime (8 hours by
+  default), not just the 30-day refresh-token TTL.
+
+Cookie settings:
+
+```bash
+# AUTH_COOKIE_SECURE=true     # default: off locally, on in staging/production
+AUTH_COOKIE_SAMESITE=lax      # use none + secure for a cross-site frontend
+# AUTH_COOKIE_DOMAIN=
+```
+
+For a browser frontend, enable CORS credentials on the server and send requests
+with `credentials: "include"` (fetch) or `withCredentials: true` (Axios). With
+`SameSite=None`, HTTPS and `AUTH_COOKIE_SECURE=true` are required.
 
 ## Seeding (local development)
 
@@ -72,7 +117,67 @@ uv run python scripts/seed.py    # seeds acme and beta tenants with admin identi
 The seed script is idempotent and safe to run repeatedly. It creates:
 - Two tenants: `Acme Hospital` (slug: `acme`, America/New_York) and `Beta Clinic` (slug: `beta`, Europe/London)
 - Default tenant configurations and five role templates per tenant
-- Hospital Administrator identities: `admin@acme.example` and `admin@beta.example` (password: `Password123!`, MFA disabled)
+- Hospital Administrator identities: `admin@acme.example` and `admin@beta.example`
+- One login per person, all with password `Password123!` and MFA disabled. Roles are
+  shared permissions; the account identifies the person.
+
+To create only the platform superuser and add hospitals through the platform API,
+run migrations first, then use the dedicated seed mode. Do not run
+`scripts/seed.py` for this flow; it creates the Acme and Beta demo tenants:
+
+```bash
+uv run mgm migrate
+uv run python scripts/seed_platform.py --superuser-only \
+  --email admin@example.com --given Your --family Name
+```
+
+The script generates and prints a password once if `--password` is omitted; save
+it securely. Configure `.env` with the target `MONGODB_URI` and
+`MONGODB_DATABASE` before running either command. Start the API, log in to the
+platform realm, then create a tenant (the `admin` field is optional):
+
+```powershell
+$login = Invoke-RestMethod -Method Post `
+  -Uri http://127.0.0.1:8000/api/v1/platform/auth/login `
+  -ContentType application/json `
+  -Body (@{ email = "admin@example.com"; password = "<saved-password>" } | ConvertTo-Json)
+$token = $login.data.access_token
+
+$tenant = Invoke-RestMethod -Method Post `
+  -Uri http://127.0.0.1:8000/api/v1/platform/tenants `
+  -Headers @{ Authorization = "Bearer $token" } `
+  -ContentType application/json `
+  -Body (@{
+    name = "Example Hospital"
+    slug = "example-hospital"
+    code = "EXH"
+    country = "NG"
+    timezone = "Africa/Lagos"
+    plan = "starter"
+  } | ConvertTo-Json)
+$tenant.data.tenant.id
+```
+
+To provision a hospital administrator at the same time, include an `admin` object
+with `email`, `name` (`given` and `family`), `role_key: "hospital_admin"` and a
+password of at least 12 characters in the tenant request. The generated platform
+superuser is not automatically a hospital member in `--superuser-only` mode.
+
+| Person | Email | Role |
+| --- | --- | --- |
+| Maya Chen | `maya.chen@acme.example` | Doctor |
+| James Okafor | `james.okafor@acme.example` | Doctor |
+| Daniel Osei | `daniel.osei@acme.example` | Nurse |
+| Grace Mensah | `grace.mensah@acme.example` | Nurse |
+| Aisha Bello | `aisha.bello@acme.example` | Nurse |
+| Priya Nair | `priya.nair@acme.example` | Records Clerk |
+| Samuel Adeyemi | `samuel.adeyemi@acme.example` | Medical Director |
+| Amelia Hart | `amelia.hart@beta.example` | Doctor |
+| Ethan Cross | `ethan.cross@beta.example` | Doctor |
+| Noah Bennett | `noah.bennett@beta.example` | Nurse |
+| Isla Morgan | `isla.morgan@beta.example` | Nurse |
+| Sofia Reyes | `sofia.reyes@beta.example` | Records Clerk |
+| Liam Foster | `liam.foster@beta.example` | Medical Director |
 
 Docs are at `/docs`, the schema at `/openapi.json`, and the probes at
 `/api/v1/health/live` and `/api/v1/health/ready`.
@@ -92,6 +197,49 @@ A schema change ships as a migration plus the matching Pydantic model change in
 the same pull request; a wrong migration is corrected by a new revision, not a
 rollback. Every migration runs inside `run_as_system`, and the applied revision
 and reason are logged and stored in the `_migrations` collection.
+
+## Visit images (Cloudflare R2)
+
+Visit images are uploaded through the API to a private R2 bucket. The API accepts
+one `multipart/form-data` request, stores the image and creates its metadata; reads
+use short-lived presigned download URLs.
+
+1. Create a private R2 bucket (for example `hms-documents`).
+2. Create an R2 API token with **Object Read & Write** for that bucket.
+3. Set the values in `.env`:
+
+```bash
+STORAGE_ENDPOINT=https://<ACCOUNT_ID>.r2.cloudflarestorage.com
+STORAGE_BUCKET=hms-documents
+STORAGE_ACCESS_KEY=<R2_ACCESS_KEY_ID>
+STORAGE_SECRET_KEY=<R2_SECRET_ACCESS_KEY>
+STORAGE_REGION=auto
+```
+
+No bucket CORS rule is needed for uploads. If the frontend fetches presigned
+download URLs with JavaScript or draws them to a canvas, allow `GET` from the
+frontend origin.
+
+The upload flow is:
+
+1. `POST /api/v1/visits/{visit_id}/attachments` with `file` and optional `caption`
+   as multipart form fields. The API validates the type and size, uploads the
+   object to R2 and returns the stored attachment metadata.
+2. `GET /api/v1/visits/{visit_id}/attachments` lists images with short-lived
+   download URLs. Use `GET .../{attachment_id}/url` to refresh an expired one.
+
+```bash
+curl -X POST \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -F "file=@./wound-left-arm.jpg;type=image/jpeg" \
+  -F "caption=Wound on left forearm" \
+  "$API/api/v1/visits/$VISIT_ID/attachments"
+```
+
+Accepted types are JPEG, PNG, WebP and HEIC, up to 10 MiB by default. The tenant
+is part of every object key (`t/{tenant_id}/patients/...`) and the bucket must stay
+private. Uploading and reading require `document:capture` and `document:read`;
+images can only be added while the visit is open.
 
 ## Checks
 

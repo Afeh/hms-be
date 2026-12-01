@@ -52,6 +52,24 @@ class Settings(BaseSettings):
     mfa_secret_key: str = "dev-only-insecure-mfa-key-change-me-0001"  # noqa: S105
     mfa_challenge_ttl_seconds: int = 300
 
+    # Platform administration realm (plan §25). Tokens carry a different issuer
+    # and audience, so they cannot be replayed against tenant routes.
+    platform_jwt_issuer: str = "hms-platform"
+    platform_jwt_audience: str = "hms-platform-api"
+    platform_access_token_ttl_seconds: int = 1800
+
+    # Browser session cookies. Tokens are also returned in the login body for
+    # non-browser clients. Secure defaults to off locally and on everywhere else.
+    auth_cookie_secure: bool | None = None
+    auth_cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+    auth_cookie_domain: str | None = None
+
+    @property
+    def secure_auth_cookies(self) -> bool:
+        if self.auth_cookie_secure is not None:
+            return self.auth_cookie_secure
+        return self.environment != "local"
+
     # HTTP hardening and rate limits (plan section 12, issue 0006)
     max_request_body_bytes: int = 1_048_576  # 1 MiB for JSON payloads
     rate_limit_window_seconds: int = 60
@@ -61,6 +79,31 @@ class Settings(BaseSettings):
     rate_limit_password_reset: int = 5
     rate_limit_invitation: int = 10
     rate_limit_signup: int = 5
+
+    # Cloudflare R2 / S3-compatible object storage. Empty credentials keep the
+    # API bootable; attachment endpoints return 503 until they are configured.
+    storage_endpoint: str | None = None
+    storage_bucket: str | None = None
+    storage_access_key: str | None = None
+    storage_secret_key: str | None = None
+    storage_region: str = "auto"
+    storage_presign_ttl_seconds: int = 300
+    storage_max_image_bytes: int = 10 * 1024 * 1024
+
+    # How long a phone capture link stays usable. The link is visit-scoped and
+    # only stored as a hash, so a short window limits exposure.
+    attachment_capture_ttl_seconds: int = 900
+
+    @property
+    def storage_configured(self) -> bool:
+        return all(
+            (
+                self.storage_endpoint,
+                self.storage_bucket,
+                self.storage_access_key,
+                self.storage_secret_key,
+            )
+        )
 
     @property
     def broker_url(self) -> str:
@@ -79,6 +122,13 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
+
+    @model_validator(mode="after")
+    def _validate_cookie_settings(self) -> Settings:
+        """Reject a SameSite=None cookie that browsers would discard without HTTPS."""
+        if self.auth_cookie_samesite == "none" and not self.secure_auth_cookies:
+            raise ValueError("AUTH_COOKIE_SAMESITE=none requires secure auth cookies")
+        return self
 
     @model_validator(mode="after")
     def _require_production_secrets(self) -> Settings:
