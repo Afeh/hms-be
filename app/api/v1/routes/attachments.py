@@ -13,7 +13,14 @@ from app.core.context import get_context
 from app.core.errors import ApiError
 from app.db import TenantConnectionRegistry
 from app.schemas.attachment import AttachmentListResponse, AttachmentResponse, DownloadUrlSchema
-from app.services.attachments import attachment_download, list_attachments, upload_attachment
+from app.schemas.attachment_capture import CaptureSessionResponse
+from app.services.attachments import (
+    attachment_download,
+    create_capture_session,
+    list_attachments,
+    revoke_capture_session,
+    upload_attachment,
+)
 from app.services.storage import Storage
 
 router = ApiRouter(tags=["visit attachments"])
@@ -71,6 +78,44 @@ async def upload_visit_attachment(
         max_image_bytes=settings.storage_max_image_bytes,
     )
     return {"attachment": attachment}
+
+
+@router.post(
+    "/visits/{visit_id}/capture-sessions",
+    status_code=201,
+    dependencies=[Depends(require_permission("document:capture"))],
+)
+@response_message("Phone capture link created")
+async def create_visit_capture_session(
+    visit_id: str,
+    registry: Annotated[TenantConnectionRegistry, Depends(get_registry)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> dict[str, CaptureSessionResponse]:
+    """Mint a short-lived link a phone can use to add images to this visit."""
+    tenant_id = _require_tenant_id()
+    session = await create_capture_session(
+        registry,
+        tenant_id,
+        visit_id,
+        ttl_seconds=settings.attachment_capture_ttl_seconds,
+    )
+    return {"session": session}
+
+
+@router.delete(
+    "/visits/{visit_id}/capture-sessions/{session_id}",
+    dependencies=[Depends(require_permission("document:capture"))],
+)
+@response_message("Phone capture link closed")
+async def close_visit_capture_session(
+    visit_id: str,
+    session_id: str,
+    registry: Annotated[TenantConnectionRegistry, Depends(get_registry)],
+) -> dict[str, bool]:
+    """Stop the link from accepting more images."""
+    tenant_id = _require_tenant_id()
+    await revoke_capture_session(registry, tenant_id, visit_id, session_id)
+    return {"revoked": True}
 
 
 @router.get(
