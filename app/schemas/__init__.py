@@ -5,6 +5,10 @@ from app.schemas.attachment import (
     AttachmentResponse,
     DownloadUrlSchema,
 )
+from app.schemas.attachment_capture import (
+    CaptureSessionResponse,
+    CaptureSessionStatusResponse,
+)
 from app.schemas.auth import (
     LoginRequest,
     LoginResponse,
@@ -48,6 +52,8 @@ __all__ = [
     "AttachmentListResponse",
     "AttachmentResponse",
     "BaseSchema",
+    "CaptureSessionResponse",
+    "CaptureSessionStatusResponse",
     "DownloadUrlSchema",
     "ErrorDetail",
     "IdentityResponse",

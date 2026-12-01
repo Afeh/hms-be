@@ -77,6 +77,7 @@ class VitalsResponse(BaseModel):
     visit_id: str
     measured_at: datetime
     recorded_by: str | None = None
+    recorded_by_name: str | None = None
     temperature_c: float | None = None
     pulse_bpm: int | None = None
     systolic_mmhg: int | None = None
@@ -92,13 +93,19 @@ class VitalsResponse(BaseModel):
     updated_at: datetime | None = None
 
     @classmethod
-    def from_model(cls, vitals: VitalSigns) -> VitalsResponse:
+    def from_model(
+        cls,
+        vitals: VitalSigns,
+        *,
+        recorded_by_name: str | None = None,
+    ) -> VitalsResponse:
         return cls(
             id=vitals.id or "",
             patient_id=vitals.patient_id,
             visit_id=vitals.visit_id,
             measured_at=vitals.measured_at,
             recorded_by=vitals.recorded_by,
+            recorded_by_name=recorded_by_name,
             temperature_c=vitals.temperature_c,
             pulse_bpm=vitals.pulse_bpm,
             systolic_mmhg=vitals.systolic_mmhg,
