@@ -59,7 +59,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(
         MaxBodySizeMiddleware,
         max_bytes=settings.max_request_body_bytes,
-        path_suffix_limits={"/attachments": settings.storage_max_image_bytes + 1_048_576},
+        path_suffix_limits={
+            "/attachments": settings.storage_max_image_bytes + 1_048_576,
+            "/photo": settings.storage_max_image_bytes + 1_048_576,
+        },
     )
     app.add_middleware(SecurityHeadersMiddleware, environment=settings.environment)
     app.add_middleware(RequestContextMiddleware)

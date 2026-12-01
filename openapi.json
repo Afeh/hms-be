@@ -223,6 +223,48 @@
         "title": "AttachmentResponse",
         "type": "object"
       },
+      "Body_upload_capture_image_api_v1_capture__token__attachments_post": {
+        "properties": {
+          "caption": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caption"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "Image taken on the phone",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_capture_image_api_v1_capture__token__attachments_post",
+        "type": "object"
+      },
+      "Body_upload_patient_photo_api_v1_patients__patient_id__photo_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "Patient registration photo",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_patient_photo_api_v1_patients__patient_id__photo_post",
+        "type": "object"
+      },
       "Body_upload_visit_attachment_api_v1_visits__visit_id__attachments_post": {
         "properties": {
           "caption": {
@@ -332,6 +374,92 @@
           }
         },
         "title": "BrandingConfigResponse",
+        "type": "object"
+      },
+      "CaptureSessionResponse": {
+        "description": "A freshly minted link. The token is returned once and never stored in clear.",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          },
+          "uploads": {
+            "default": 0,
+            "title": "Uploads",
+            "type": "integer"
+          },
+          "visit_id": {
+            "title": "Visit Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "token",
+          "visit_id",
+          "expires_at"
+        ],
+        "title": "CaptureSessionResponse",
+        "type": "object"
+      },
+      "CaptureSessionStatusResponse": {
+        "description": "What the phone needs to show: who, which visit, and how many images.",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "patient_name": {
+            "title": "Patient Name",
+            "type": "string"
+          },
+          "patient_number": {
+            "title": "Patient Number",
+            "type": "string"
+          },
+          "uploads": {
+            "title": "Uploads",
+            "type": "integer"
+          },
+          "visit_date": {
+            "format": "date-time",
+            "title": "Visit Date",
+            "type": "string"
+          },
+          "visit_id": {
+            "title": "Visit Id",
+            "type": "string"
+          },
+          "visit_open": {
+            "title": "Visit Open",
+            "type": "boolean"
+          },
+          "visit_type": {
+            "title": "Visit Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "visit_id",
+          "patient_name",
+          "patient_number",
+          "visit_type",
+          "visit_date",
+          "expires_at",
+          "uploads",
+          "visit_open"
+        ],
+        "title": "CaptureSessionStatusResponse",
         "type": "object"
       },
       "ClinicianRef": {
@@ -1029,6 +1157,11 @@
             "title": "Display Name",
             "type": "string"
           },
+          "has_photo": {
+            "default": false,
+            "title": "Has Photo",
+            "type": "boolean"
+          },
           "last_visit_date": {
             "anyOf": [
               {
@@ -1051,6 +1184,18 @@
             },
             "title": "Phones",
             "type": "array"
+          },
+          "photo_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Updated At"
           },
           "registration_date": {
             "format": "date-time",
@@ -1214,6 +1359,11 @@
             "title": "Dob Approximate",
             "type": "boolean"
           },
+          "has_photo": {
+            "default": false,
+            "title": "Has Photo",
+            "type": "boolean"
+          },
           "last_visit_date": {
             "anyOf": [
               {
@@ -1271,6 +1421,18 @@
             },
             "title": "Phones",
             "type": "array"
+          },
+          "photo_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Updated At"
           },
           "registration_date": {
             "format": "date-time",
@@ -1995,6 +2157,47 @@
         "title": "VisitListResponse",
         "type": "object"
       },
+      "VisitPatientRef": {
+        "description": "The patient shown on a hospital-wide visit list row.",
+        "properties": {
+          "_id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "has_photo": {
+            "default": false,
+            "title": "Has Photo",
+            "type": "boolean"
+          },
+          "patient_number": {
+            "title": "Patient Number",
+            "type": "string"
+          },
+          "photo_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Updated At"
+          }
+        },
+        "required": [
+          "_id",
+          "patient_number",
+          "display_name"
+        ],
+        "title": "VisitPatientRef",
+        "type": "object"
+      },
       "VisitResponse": {
         "description": "A visit with its attending clinician and, on detail reads, vitals.",
         "properties": {
@@ -2107,6 +2310,116 @@
           "version"
         ],
         "title": "VisitResponse",
+        "type": "object"
+      },
+      "VisitSummaryListResponse": {
+        "description": "One cursor page of hospital-wide visits.",
+        "properties": {
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "visits": {
+            "items": {
+              "$ref": "#/components/schemas/VisitSummaryResponse"
+            },
+            "title": "Visits",
+            "type": "array"
+          }
+        },
+        "required": [
+          "visits"
+        ],
+        "title": "VisitSummaryListResponse",
+        "type": "object"
+      },
+      "VisitSummaryResponse": {
+        "description": "A visit plus who it is for, used by the hospital-wide worklist.",
+        "properties": {
+          "_id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "attending_clinician": {
+            "$ref": "#/components/schemas/ClinicianRef"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "patient": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VisitPatientRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "patient_id": {
+            "title": "Patient Id",
+            "type": "string"
+          },
+          "reason_for_visit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason For Visit"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "closed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "visit_date": {
+            "format": "date",
+            "title": "Visit Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "_id",
+          "patient_id",
+          "type",
+          "visit_date",
+          "status",
+          "attending_clinician",
+          "version"
+        ],
+        "title": "VisitSummaryResponse",
         "type": "object"
       },
       "VisitUpdate": {
@@ -2419,6 +2732,17 @@
             ],
             "title": "Recorded By"
           },
+          "recorded_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded By Name"
+          },
           "status": {
             "enum": [
               "active",
@@ -2641,6 +2965,151 @@
         "summary": "Refresh",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/capture/{token}": {
+      "delete": {
+        "description": "Let the phone retire the link as soon as it is finished.",
+        "operationId": "close_capture_link_api_v1_capture__token__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "title": "Response Close Capture Link Api V1 Capture  Token  Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Close Capture Link",
+        "tags": [
+          "capture links"
+        ]
+      },
+      "get": {
+        "description": "Describe the visit so the phone page can confirm it has the right link.",
+        "operationId": "get_capture_link_api_v1_capture__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureSessionStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Capture Link",
+        "tags": [
+          "capture links"
+        ]
+      }
+    },
+    "/api/v1/capture/{token}/attachments": {
+      "post": {
+        "description": "Add one image to the visit the link was minted for.",
+        "operationId": "upload_capture_image_api_v1_capture__token__attachments_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_capture_image_api_v1_capture__token__attachments_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/AttachmentResponse"
+                  },
+                  "title": "Response Upload Capture Image Api V1 Capture  Token  Attachments Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Capture Image",
+        "tags": [
+          "capture links"
         ]
       }
     },
@@ -2984,6 +3453,142 @@
           }
         },
         "summary": "Patch Patient",
+        "tags": [
+          "patients"
+        ]
+      }
+    },
+    "/api/v1/patients/{patient_id}/photo": {
+      "delete": {
+        "description": "Remove a patient's registration photo.",
+        "operationId": "delete_patient_photo_api_v1_patients__patient_id__photo_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "patient_id",
+            "required": true,
+            "schema": {
+              "title": "Patient Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/PatientResponse"
+                  },
+                  "title": "Response Delete Patient Photo Api V1 Patients  Patient Id  Photo Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Patient Photo",
+        "tags": [
+          "patients"
+        ]
+      },
+      "get": {
+        "description": "Stream a patient's photo to an authenticated caller.",
+        "operationId": "get_patient_photo_api_v1_patients__patient_id__photo_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "patient_id",
+            "required": true,
+            "schema": {
+              "title": "Patient Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Patient Photo",
+        "tags": [
+          "patients"
+        ]
+      },
+      "post": {
+        "description": "Upload or replace a patient's registration photo.",
+        "operationId": "upload_patient_photo_api_v1_patients__patient_id__photo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "patient_id",
+            "required": true,
+            "schema": {
+              "title": "Patient Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_patient_photo_api_v1_patients__patient_id__photo_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/PatientResponse"
+                  },
+                  "title": "Response Upload Patient Photo Api V1 Patients  Patient Id  Photo Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Patient Photo",
         "tags": [
           "patients"
         ]
@@ -3350,6 +3955,83 @@
         ]
       }
     },
+    "/api/v1/visits": {
+      "get": {
+        "description": "List hospital-wide visits in one status, newest first (default open).",
+        "operationId": "get_hospital_visits_api_v1_visits_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "open",
+              "enum": [
+                "open",
+                "closed",
+                "cancelled"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitSummaryListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Hospital Visits",
+        "tags": [
+          "visits"
+        ]
+      }
+    },
     "/api/v1/visits/{visit_id}": {
       "get": {
         "description": "Return one visit with its vital-signs history.",
@@ -3645,6 +4327,109 @@
           }
         },
         "summary": "Get Visit Attachment Url",
+        "tags": [
+          "visit attachments"
+        ]
+      }
+    },
+    "/api/v1/visits/{visit_id}/capture-sessions": {
+      "post": {
+        "description": "Mint a short-lived link a phone can use to add images to this visit.",
+        "operationId": "create_visit_capture_session_api_v1_visits__visit_id__capture_sessions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "required": true,
+            "schema": {
+              "title": "Visit Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/CaptureSessionResponse"
+                  },
+                  "title": "Response Create Visit Capture Session Api V1 Visits  Visit Id  Capture Sessions Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Visit Capture Session",
+        "tags": [
+          "visit attachments"
+        ]
+      }
+    },
+    "/api/v1/visits/{visit_id}/capture-sessions/{session_id}": {
+      "delete": {
+        "description": "Stop the link from accepting more images.",
+        "operationId": "close_visit_capture_session_api_v1_visits__visit_id__capture_sessions__session_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "required": true,
+            "schema": {
+              "title": "Visit Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "title": "Response Close Visit Capture Session Api V1 Visits  Visit Id  Capture Sessions  Session Id  Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Close Visit Capture Session",
         "tags": [
           "visit attachments"
         ]

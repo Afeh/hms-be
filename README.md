@@ -49,6 +49,24 @@ PY
 The data directory is `.mongo/` (gitignored). Stop it with Ctrl-C in the terminal
 that started it, or `taskkill //PID <pid> //F`.
 
+Redis has no native Windows build in this setup, so use the `redis-server` that
+is already installed in WSL Ubuntu. WSL shuts the distro down when idle, which
+stops Redis too, so keep the VM alive with `sleep infinity`:
+
+```bash
+wsl -d Ubuntu -u root --exec bash -c "service redis-server start; exec sleep infinity"
+```
+
+Verify both dependencies (expected: `"status":"ok"`):
+
+```bash
+wsl -d Ubuntu -e redis-cli ping            # PONG
+curl -s http://127.0.0.1:8000/api/v1/health/ready
+```
+
+If you use a different Redis (Docker, Memurai, etc.), point `REDIS_URL` in `.env`
+at it instead.
+
 ## Run
 
 ```bash
@@ -99,7 +117,25 @@ uv run python scripts/seed.py    # seeds acme and beta tenants with admin identi
 The seed script is idempotent and safe to run repeatedly. It creates:
 - Two tenants: `Acme Hospital` (slug: `acme`, America/New_York) and `Beta Clinic` (slug: `beta`, Europe/London)
 - Default tenant configurations and five role templates per tenant
-- Hospital Administrator identities: `admin@acme.example` and `admin@beta.example` (password: `Password123!`, MFA disabled)
+- Hospital Administrator identities: `admin@acme.example` and `admin@beta.example`
+- One login per person, all with password `Password123!` and MFA disabled. Roles are
+  shared permissions; the account identifies the person.
+
+| Person | Email | Role |
+| --- | --- | --- |
+| Maya Chen | `maya.chen@acme.example` | Doctor |
+| James Okafor | `james.okafor@acme.example` | Doctor |
+| Daniel Osei | `daniel.osei@acme.example` | Nurse |
+| Grace Mensah | `grace.mensah@acme.example` | Nurse |
+| Aisha Bello | `aisha.bello@acme.example` | Nurse |
+| Priya Nair | `priya.nair@acme.example` | Records Clerk |
+| Samuel Adeyemi | `samuel.adeyemi@acme.example` | Medical Director |
+| Amelia Hart | `amelia.hart@beta.example` | Doctor |
+| Ethan Cross | `ethan.cross@beta.example` | Doctor |
+| Noah Bennett | `noah.bennett@beta.example` | Nurse |
+| Isla Morgan | `isla.morgan@beta.example` | Nurse |
+| Sofia Reyes | `sofia.reyes@beta.example` | Records Clerk |
+| Liam Foster | `liam.foster@beta.example` | Medical Director |
 
 Docs are at `/docs`, the schema at `/openapi.json`, and the probes at
 `/api/v1/health/live` and `/api/v1/health/ready`.
