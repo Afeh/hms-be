@@ -34,8 +34,18 @@ class PresignedDownload:
     expires_at: datetime
 
 
+class DownloadedObject:
+    """Bytes read back from object storage for one key."""
+
+    def __init__(self, *, data: bytes, content_type: str | None) -> None:
+        self.data = data
+        self.content_type = content_type
+
+
 class Storage(Protocol):
     """The operations the attachment service needs from object storage."""
+
+    async def get_object(self, *, key: str) -> DownloadedObject: ...
 
     async def upload_object(
         self,
@@ -104,6 +114,22 @@ class R2Storage:
         etag = response.get("ETag")
         return str(etag).strip('"') if etag is not None else None
 
+    async def get_object(self, *, key: str) -> DownloadedObject:
+        try:
+            response = await asyncio.to_thread(
+                self._client().get_object,
+                Bucket=self._bucket(),
+                Key=key,
+            )
+            body = response.get("Body")
+            data = await asyncio.to_thread(body.read) if body is not None else b""
+        except (BotoCoreError, ClientError) as exc:
+            raise StorageUnavailableError("Object storage could not read the image") from exc
+        return DownloadedObject(
+            data=data,
+            content_type=response.get("ContentType"),
+        )
+
     async def presign_download(self, *, key: str) -> PresignedDownload:
         ttl = self._settings.storage_presign_ttl_seconds
         try:
@@ -138,6 +164,7 @@ class R2Storage:
 
 
 __all__ = [
+    "DownloadedObject",
     "PresignedDownload",
     "R2Storage",
     "Storage",
