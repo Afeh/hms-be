@@ -121,6 +121,48 @@ The seed script is idempotent and safe to run repeatedly. It creates:
 - One login per person, all with password `Password123!` and MFA disabled. Roles are
   shared permissions; the account identifies the person.
 
+To create only the platform superuser and add hospitals through the platform API,
+run migrations first, then use the dedicated seed mode. Do not run
+`scripts/seed.py` for this flow; it creates the Acme and Beta demo tenants:
+
+```bash
+uv run mgm migrate
+uv run python scripts/seed_platform.py --superuser-only \
+  --email admin@example.com --given Your --family Name
+```
+
+The script generates and prints a password once if `--password` is omitted; save
+it securely. Configure `.env` with the target `MONGODB_URI` and
+`MONGODB_DATABASE` before running either command. Start the API, log in to the
+platform realm, then create a tenant (the `admin` field is optional):
+
+```powershell
+$login = Invoke-RestMethod -Method Post `
+  -Uri http://127.0.0.1:8000/api/v1/platform/auth/login `
+  -ContentType application/json `
+  -Body (@{ email = "admin@example.com"; password = "<saved-password>" } | ConvertTo-Json)
+$token = $login.data.access_token
+
+$tenant = Invoke-RestMethod -Method Post `
+  -Uri http://127.0.0.1:8000/api/v1/platform/tenants `
+  -Headers @{ Authorization = "Bearer $token" } `
+  -ContentType application/json `
+  -Body (@{
+    name = "Example Hospital"
+    slug = "example-hospital"
+    code = "EXH"
+    country = "NG"
+    timezone = "Africa/Lagos"
+    plan = "starter"
+  } | ConvertTo-Json)
+$tenant.data.tenant.id
+```
+
+To provision a hospital administrator at the same time, include an `admin` object
+with `email`, `name` (`given` and `family`), `role_key: "hospital_admin"` and a
+password of at least 12 characters in the tenant request. The generated platform
+superuser is not automatically a hospital member in `--superuser-only` mode.
+
 | Person | Email | Role |
 | --- | --- | --- |
 | Maya Chen | `maya.chen@acme.example` | Doctor |
