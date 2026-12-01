@@ -21,6 +21,7 @@ PATIENTS_COLLECTION = "patients"
 COUNTERS_COLLECTION = "counters"
 VISITS_COLLECTION = "visits"
 VISIT_ATTACHMENTS_COLLECTION = "visit_attachments"
+ATTACHMENT_CAPTURES_COLLECTION = "attachment_capture_sessions"
 VITAL_SIGNS_COLLECTION = "vital_signs"
 
 
@@ -159,6 +160,22 @@ VISIT_ATTACHMENT_INDEXES: tuple[IndexSpec, ...] = (
 )
 
 
+ATTACHMENT_CAPTURE_INDEXES: tuple[IndexSpec, ...] = (
+    IndexSpec(
+        collection=ATTACHMENT_CAPTURES_COLLECTION,
+        keys=(("tenant_id", ASCENDING), ("token_hash", ASCENDING)),
+        name="ix_attachment_captures_tenant_token_unique",
+        unique=True,
+    ),
+    IndexSpec(
+        collection=ATTACHMENT_CAPTURES_COLLECTION,
+        keys=(("expires_at", ASCENDING),),
+        name="ttl_attachment_captures_expiry",
+        expire_after_seconds=0,
+    ),
+)
+
+
 VISIT_INDEXES: tuple[IndexSpec, ...] = (
     IndexSpec(
         collection=VISITS_COLLECTION,
@@ -169,6 +186,11 @@ VISIT_INDEXES: tuple[IndexSpec, ...] = (
         collection=VISITS_COLLECTION,
         keys=(("tenant_id", ASCENDING), ("patient_id", ASCENDING), ("visit_date", DESCENDING)),
         name="ix_visits_tenant_patient_date",
+    ),
+    IndexSpec(
+        collection=VISITS_COLLECTION,
+        keys=(("tenant_id", ASCENDING), ("status", ASCENDING), ("visit_date", DESCENDING)),
+        name="ix_visits_tenant_status_date",
     ),
     IndexSpec(
         collection=VITAL_SIGNS_COLLECTION,
@@ -231,6 +253,18 @@ async def create_visit_attachment_indexes(db: Any) -> None:
         await db[spec.collection].create_index(list(spec.keys), **spec.options())
 
 
+def create_attachment_capture_indexes_sync(db: Any) -> None:
+    """Apply capture-session indexes to a PyMongo database (migration 0009)."""
+    for spec in ATTACHMENT_CAPTURE_INDEXES:
+        db[spec.collection].create_index(list(spec.keys), **spec.options())
+
+
+async def create_attachment_capture_indexes(db: Any) -> None:
+    """Apply capture-session indexes to a Motor database (integration tests)."""
+    for spec in ATTACHMENT_CAPTURE_INDEXES:
+        await db[spec.collection].create_index(list(spec.keys), **spec.options())
+
+
 def index_for(collection: str, name: str) -> IndexSpec:
     """Look up a spec by collection and index name, for tests."""
     for spec in (
@@ -238,6 +272,7 @@ def index_for(collection: str, name: str) -> IndexSpec:
         *PATIENT_INDEXES,
         *VISIT_INDEXES,
         *VISIT_ATTACHMENT_INDEXES,
+        *ATTACHMENT_CAPTURE_INDEXES,
     ):
         if spec.collection == collection and spec.name == name:
             return spec
@@ -245,6 +280,8 @@ def index_for(collection: str, name: str) -> IndexSpec:
 
 
 __all__ = [
+    "ATTACHMENT_CAPTURES_COLLECTION",
+    "ATTACHMENT_CAPTURE_INDEXES",
     "COUNTERS_COLLECTION",
     "IDENTITIES_COLLECTION",
     "IDENTITY_ACCESS_INDEXES",
@@ -260,6 +297,8 @@ __all__ = [
     "VISIT_INDEXES",
     "VITAL_SIGNS_COLLECTION",
     "IndexSpec",
+    "create_attachment_capture_indexes",
+    "create_attachment_capture_indexes_sync",
     "create_indexes",
     "create_indexes_sync",
     "create_patient_indexes",

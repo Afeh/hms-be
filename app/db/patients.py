@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import Any, Literal
 
@@ -25,6 +26,74 @@ class PatientRepository(TenantRepository[Patient]):
 
     async def find_by_number(self, patient_number: str) -> Patient | None:
         return await self.find_one({"patient_number": patient_number})
+
+    async def find_by_ids(self, patient_ids: Iterable[str]) -> list[Patient]:
+        """Load several patients in one query, skipping unusable ids."""
+        object_ids: list[ObjectId] = []
+        for patient_id in patient_ids:
+            try:
+                object_ids.append(ObjectId(patient_id))
+            except (InvalidId, TypeError):
+                continue
+        if not object_ids:
+            return []
+        documents = [
+            document
+            async for document in self._collection.find(
+                {"_id": {"$in": object_ids}, "deleted_at": None}
+            )
+        ]
+        return [Patient.model_validate(document) for document in documents]
+
+    async def set_photo(
+        self,
+        patient_id: str,
+        *,
+        storage_key: str,
+        content_type: str,
+        size_bytes: int,
+        updated_at: datetime,
+    ) -> Patient | None:
+        """Attach a stored photo without bumping the demographic version."""
+        try:
+            object_id = ObjectId(patient_id)
+        except (InvalidId, TypeError):
+            return None
+        document = await self._collection.find_one_and_update(
+            {"_id": object_id, "deleted_at": None},
+            {
+                "$set": {
+                    "photo_storage_key": storage_key,
+                    "photo_content_type": content_type,
+                    "photo_size_bytes": size_bytes,
+                    "photo_updated_at": updated_at,
+                    "updated_at": datetime.now(UTC),
+                }
+            },
+            return_document=True,
+        )
+        return None if document is None else self.model.model_validate(document)
+
+    async def clear_photo(self, patient_id: str) -> Patient | None:
+        """Remove a patient's photo metadata without bumping the version."""
+        try:
+            object_id = ObjectId(patient_id)
+        except (InvalidId, TypeError):
+            return None
+        document = await self._collection.find_one_and_update(
+            {"_id": object_id, "deleted_at": None},
+            {
+                "$unset": {
+                    "photo_storage_key": "",
+                    "photo_content_type": "",
+                    "photo_size_bytes": "",
+                    "photo_updated_at": "",
+                },
+                "$set": {"updated_at": datetime.now(UTC)},
+            },
+            return_document=True,
+        )
+        return None if document is None else self.model.model_validate(document)
 
     async def record_visit(self, patient_id: str, visited_at: datetime) -> None:
         """Advance ``last_visit_date`` without bumping the demographic version."""

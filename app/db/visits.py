@@ -9,7 +9,7 @@ from bson import ObjectId
 from bson.errors import InvalidId
 
 from app.db.repository import TenantRepository
-from app.models.visit import Visit
+from app.models.visit import Visit, VisitStatus
 from app.utils.pagination import InvalidCursorError, decode_cursor, encode_cursor
 
 VISITS_COLLECTION = "visits"
@@ -29,10 +29,26 @@ class VisitRepository(TenantRepository[Visit]):
         cursor: str | None = None,
     ) -> tuple[list[Visit], str | None]:
         """Newest visit first, with keyset paging on visit date and ``_id``."""
-        query: dict[str, object] = {
-            "deleted_at": None,
-            "patient_id": patient_id,
-        }
+        return await self._list({"patient_id": patient_id}, limit=limit, cursor=cursor)
+
+    async def list_by_status(
+        self,
+        status: VisitStatus,
+        *,
+        limit: int = 25,
+        cursor: str | None = None,
+    ) -> tuple[list[Visit], str | None]:
+        """Every tenant visit in one status, newest first (the hospital worklist)."""
+        return await self._list({"status": status}, limit=limit, cursor=cursor)
+
+    async def _list(
+        self,
+        conditions: dict[str, object],
+        *,
+        limit: int,
+        cursor: str | None,
+    ) -> tuple[list[Visit], str | None]:
+        query: dict[str, object] = {"deleted_at": None, **conditions}
         limit = max(1, min(limit, MAX_PAGE_SIZE))
         if cursor is not None:
             query.update(self._cursor_filter(cursor))

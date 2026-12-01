@@ -167,14 +167,30 @@ class SessionStore:
             )
         return result.modified_count
 
-    async def touch(self, tenant_id: str, session_id: str, *, now: datetime | None = None) -> None:
-        """Refresh ``last_seen_at``; callers throttle this to once a minute."""
+    async def touch(
+        self,
+        tenant_id: str,
+        session_id: str,
+        *,
+        idle_expires_at: datetime,
+        now: datetime | None = None,
+    ) -> None:
+        """Slide the idle deadline and refresh ``last_seen_at``.
+
+        Callers throttle this to once a minute so an active session keeps
+        extending its idle window without writing on every request.
+        """
         object_id = _object_id(session_id)
         if object_id is None:
             return
         await self._sessions.update_one(
             {"_id": object_id, "tenant_id": tenant_id},
-            {"$set": {"last_seen_at": now or datetime.now(UTC)}},
+            {
+                "$set": {
+                    "last_seen_at": now or datetime.now(UTC),
+                    "idle_expires_at": idle_expires_at,
+                }
+            },
         )
 
 
