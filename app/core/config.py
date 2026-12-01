@@ -52,6 +52,12 @@ class Settings(BaseSettings):
     mfa_secret_key: str = "dev-only-insecure-mfa-key-change-me-0001"  # noqa: S105
     mfa_challenge_ttl_seconds: int = 300
 
+    # Platform administration realm (plan §25). Tokens carry a different issuer
+    # and audience, so they cannot be replayed against tenant routes.
+    platform_jwt_issuer: str = "hms-platform"
+    platform_jwt_audience: str = "hms-platform-api"
+    platform_access_token_ttl_seconds: int = 1800
+
     # Browser session cookies. Tokens are also returned in the login body for
     # non-browser clients. Secure defaults to off locally and on everywhere else.
     auth_cookie_secure: bool | None = None

@@ -23,6 +23,8 @@ VISITS_COLLECTION = "visits"
 VISIT_ATTACHMENTS_COLLECTION = "visit_attachments"
 ATTACHMENT_CAPTURES_COLLECTION = "attachment_capture_sessions"
 VITAL_SIGNS_COLLECTION = "vital_signs"
+PLATFORM_USERS_COLLECTION = "platform_users"
+PLATFORM_AUDIT_LOGS_COLLECTION = "platform_audit_logs"
 
 
 @dataclass(frozen=True, slots=True)
@@ -205,6 +207,21 @@ VISIT_INDEXES: tuple[IndexSpec, ...] = (
 )
 
 
+PLATFORM_INDEXES: tuple[IndexSpec, ...] = (
+    IndexSpec(
+        collection=PLATFORM_USERS_COLLECTION,
+        keys=(("email_normalized", ASCENDING),),
+        name="ix_platform_users_email_normalized_unique",
+        unique=True,
+    ),
+    IndexSpec(
+        collection=PLATFORM_AUDIT_LOGS_COLLECTION,
+        keys=(("created_at", DESCENDING),),
+        name="ix_platform_audit_logs_created",
+    ),
+)
+
+
 def create_indexes_sync(db: Any) -> None:
     """Apply every identity/access spec to a PyMongo database (migration 0005)."""
     for spec in IDENTITY_ACCESS_INDEXES:
@@ -265,6 +282,18 @@ async def create_attachment_capture_indexes(db: Any) -> None:
         await db[spec.collection].create_index(list(spec.keys), **spec.options())
 
 
+def create_platform_indexes_sync(db: Any) -> None:
+    """Apply platform-realm indexes to a PyMongo database (migration 0011)."""
+    for spec in PLATFORM_INDEXES:
+        db[spec.collection].create_index(list(spec.keys), **spec.options())
+
+
+async def create_platform_indexes(db: Any) -> None:
+    """Apply platform-realm indexes to a Motor database (integration tests)."""
+    for spec in PLATFORM_INDEXES:
+        await db[spec.collection].create_index(list(spec.keys), **spec.options())
+
+
 def index_for(collection: str, name: str) -> IndexSpec:
     """Look up a spec by collection and index name, for tests."""
     for spec in (
@@ -273,6 +302,7 @@ def index_for(collection: str, name: str) -> IndexSpec:
         *VISIT_INDEXES,
         *VISIT_ATTACHMENT_INDEXES,
         *ATTACHMENT_CAPTURE_INDEXES,
+        *PLATFORM_INDEXES,
     ):
         if spec.collection == collection and spec.name == name:
             return spec
@@ -287,6 +317,9 @@ __all__ = [
     "IDENTITY_ACCESS_INDEXES",
     "PATIENTS_COLLECTION",
     "PATIENT_INDEXES",
+    "PLATFORM_AUDIT_LOGS_COLLECTION",
+    "PLATFORM_INDEXES",
+    "PLATFORM_USERS_COLLECTION",
     "REFRESH_TOKENS_COLLECTION",
     "ROLES_COLLECTION",
     "SESSIONS_COLLECTION",
@@ -303,6 +336,8 @@ __all__ = [
     "create_indexes_sync",
     "create_patient_indexes",
     "create_patient_indexes_sync",
+    "create_platform_indexes",
+    "create_platform_indexes_sync",
     "create_visit_attachment_indexes",
     "create_visit_attachment_indexes_sync",
     "create_visit_indexes",
