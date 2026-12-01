@@ -3,6 +3,7 @@
 Response bodies belong in `app.schemas`; these are the stored shapes.
 """
 
+from app.models.attachment_capture import AttachmentCaptureSession
 from app.models.counter import Counter
 from app.models.identity import Identity, MfaState, PersonName
 from app.models.outbox import OutboxEvent
@@ -24,6 +25,7 @@ from app.models.visit_attachment import AttachmentStatus, VisitAttachment
 from app.models.vital_signs import VitalSigns, VitalWarning
 
 __all__ = [
+    "AttachmentCaptureSession",
     "AttachmentStatus",
     "Counter",
     "Identity",
