@@ -525,6 +525,95 @@ async def test_visit_validation_updates_and_tenant_isolation(
         assert other_vitals.status_code == 404
 
 
+async def test_hospital_visits_list_open_encounters_across_patients(
+    registry: TenantConnectionRegistry,
+) -> None:
+    acme = await _account(registry, code="ACH")
+    beta = await _account(registry, code="BSC")
+    async for client in _client(registry):
+        first = await _create_patient(client, acme)
+        second_response = await client.post(
+            "/api/v1/patients",
+            json={
+                "name": {"given": ["Bola"], "family": "Adeyemi"},
+                "date_of_birth": "1988-02-03",
+                "sex": "male",
+            },
+            headers=_headers(acme),
+        )
+        assert second_response.status_code == 201, second_response.text
+        second = second_response.json()["data"]["patient"]
+
+        open_visit = await _create_visit(client, acme, first["_id"], visit_date="2026-11-10")
+        closing_visit = await _create_visit(
+            client, acme, second["_id"], visit_date="2026-11-09"
+        )
+        closed = await client.post(
+            f"/api/v1/visits/{closing_visit['_id']}/close",
+            json={"force": False},
+            headers={**_headers(acme), "If-Match": '"1"'},
+        )
+        assert closed.status_code == 200, closed.text
+
+        response = await client.get("/api/v1/visits", headers=_headers(acme))
+        assert response.status_code == 200, response.text
+        data = response.json()["data"]
+        assert [row["_id"] for row in data["visits"]] == [open_visit["_id"]]
+        row = data["visits"][0]
+        assert row["status"] == "open"
+        assert row["patient"]["_id"] == first["_id"]
+        assert row["patient"]["display_name"] == "Ada Ngozi Okafor"
+        assert row["patient"]["patient_number"] == first["patient_number"]
+        assert row["attending_clinician"]["name"] == "Dr Ada Okafor"
+
+        closed_page = await client.get("/api/v1/visits?status=closed", headers=_headers(acme))
+        assert closed_page.status_code == 200, closed_page.text
+        assert [item["_id"] for item in closed_page.json()["data"]["visits"]] == [
+            closing_visit["_id"]
+        ]
+
+        second_page = await client.get("/api/v1/visits?limit=1", headers=_headers(acme))
+        paged = second_page.json()["data"]
+        assert len(paged["visits"]) == 1
+        assert paged["next_cursor"] is None
+
+        other_tenant = await client.get("/api/v1/visits", headers=_headers(beta))
+        assert other_tenant.status_code == 200
+        assert other_tenant.json()["data"]["visits"] == []
+
+
+async def test_hospital_visits_list_pages_without_duplicates(
+    registry: TenantConnectionRegistry,
+) -> None:
+    account = await _account(registry)
+    async for client in _client(registry):
+        patient = await _create_patient(client, account)
+        visit_ids: list[str] = []
+        for day in (9, 10, 11):
+            visit = await _create_visit(
+                client, account, patient["_id"], visit_date=f"2026-11-{day:02d}"
+            )
+            visit_ids.append(visit["_id"])
+
+        first = await client.get("/api/v1/visits?limit=2", headers=_headers(account))
+        assert first.status_code == 200, first.text
+        first_data = first.json()["data"]
+        assert len(first_data["visits"]) == 2
+        assert first_data["next_cursor"] is not None
+
+        second = await client.get(
+            f"/api/v1/visits?limit=2&cursor={first_data['next_cursor']}",
+            headers=_headers(account),
+        )
+        assert second.status_code == 200, second.text
+        second_data = second.json()["data"]
+        assert len(second_data["visits"]) == 1
+        assert second_data["next_cursor"] is None
+        seen = {item["_id"] for item in first_data["visits"] + second_data["visits"]}
+        assert seen == set(visit_ids)
+        assert [item["_id"] for item in first_data["visits"]] == visit_ids[::-1][:2]
+
+
 async def test_visit_routes_require_permission(
     registry: TenantConnectionRegistry,
 ) -> None:
@@ -545,6 +634,13 @@ async def test_visit_routes_require_permission(
             headers=_headers(account),
         )
         assert denied.status_code == 403
+
+        await registry.database["roles"].update_one(
+            {"tenant_id": account["tenant_id"]},
+            {"$set": {"permissions": ["patient:read"]}},
+        )
+        denied_list = await client.get("/api/v1/visits", headers=_headers(account))
+        assert denied_list.status_code == 403
 
 
 async def test_seed_creates_sample_visits_and_vitals(
