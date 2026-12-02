@@ -62,6 +62,11 @@ class Settings(BaseSettings):
     # non-browser clients. Secure defaults to off locally and on everywhere else.
     auth_cookie_secure: bool | None = None
     auth_cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+    # A frontend on a different site (app.example.com calling api.example.org)
+    # only gets the refresh cookie back when it is SameSite=None, so that is the
+    # default outside local development. The short-lived access cookie keeps
+    # `auth_cookie_samesite`, so authenticated API calls stay CSRF-safe.
+    auth_refresh_cookie_samesite: Literal["lax", "strict", "none"] | None = None
     auth_cookie_domain: str | None = None
 
     @property
@@ -69,6 +74,13 @@ class Settings(BaseSettings):
         if self.auth_cookie_secure is not None:
             return self.auth_cookie_secure
         return self.environment != "local"
+
+    @property
+    def refresh_cookie_samesite(self) -> Literal["lax", "strict", "none"]:
+        """SameSite for the refresh cookie; cross-site by default where Secure is on."""
+        if self.auth_refresh_cookie_samesite is not None:
+            return self.auth_refresh_cookie_samesite
+        return "none" if self.secure_auth_cookies else self.auth_cookie_samesite
 
     # HTTP hardening and rate limits (plan section 12, issue 0006)
     max_request_body_bytes: int = 1_048_576  # 1 MiB for JSON payloads
@@ -128,6 +140,8 @@ class Settings(BaseSettings):
         """Reject a SameSite=None cookie that browsers would discard without HTTPS."""
         if self.auth_cookie_samesite == "none" and not self.secure_auth_cookies:
             raise ValueError("AUTH_COOKIE_SAMESITE=none requires secure auth cookies")
+        if self.refresh_cookie_samesite == "none" and not self.secure_auth_cookies:
+            raise ValueError("AUTH_REFRESH_COOKIE_SAMESITE=none requires secure auth cookies")
         return self
 
     @model_validator(mode="after")
