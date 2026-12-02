@@ -762,3 +762,64 @@ async def test_visit_images_are_uploaded_through_the_api_and_are_readable(
         )
         assert rejected_after_close.status_code == 409
         assert rejected_after_close.json()["data"]["code"] == "visit_not_open"
+
+
+async def test_visit_images_can_be_deleted(registry: TenantConnectionRegistry) -> None:
+    account = await _account(registry)
+    storage = FakeStorage()
+    async for client in _client(registry, storage, storage_max_image_bytes=10):
+        patient = await _create_patient(client, account)
+        visit = await _create_visit(client, account, patient["_id"])
+        visit_id = visit["_id"]
+
+        created = await client.post(
+            f"/api/v1/visits/{visit_id}/attachments",
+            files={"file": ("ward-round.jpg", b"12345", "image/jpeg")},
+            headers=_headers(account),
+        )
+        assert created.status_code == 201, created.text
+        attachment_id = created.json()["data"]["attachment"]["_id"]
+        key = storage.last_upload_key
+        assert key is not None
+
+        deleted = await client.delete(
+            f"/api/v1/visits/{visit_id}/attachments/{attachment_id}",
+            headers=_headers(account),
+        )
+        assert deleted.status_code == 200, deleted.text
+        assert deleted.json()["data"] == {"deleted": True}
+        # The stored object goes away with the record.
+        assert storage.deleted_keys == [key]
+        assert key not in storage.objects
+
+        listed = await client.get(
+            f"/api/v1/visits/{visit_id}/attachments",
+            headers=_headers(account),
+        )
+        assert listed.status_code == 200, listed.text
+        assert listed.json()["data"]["attachments"] == []
+
+        again = await client.delete(
+            f"/api/v1/visits/{visit_id}/attachments/{attachment_id}",
+            headers=_headers(account),
+        )
+        assert again.status_code == 404
+        assert again.json()["data"]["code"] == "not_found"
+
+    # Deleting needs the same permission as uploading.
+    reader = await _account(registry, code="RDR", permissions=["document:read"])
+    async for client in _client(registry, storage, storage_max_image_bytes=10):
+        patient = await _create_patient(client, account)
+        visit = await _create_visit(client, account, patient["_id"])
+        created = await client.post(
+            f"/api/v1/visits/{visit['_id']}/attachments",
+            files={"file": ("ward-round.jpg", b"12345", "image/jpeg")},
+            headers=_headers(account),
+        )
+        assert created.status_code == 201, created.text
+        attachment_id = created.json()["data"]["attachment"]["_id"]
+        denied = await client.delete(
+            f"/api/v1/visits/{visit['_id']}/attachments/{attachment_id}",
+            headers=_headers(reader),
+        )
+        assert denied.status_code == 403

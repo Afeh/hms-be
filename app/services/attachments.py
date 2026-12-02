@@ -247,6 +247,25 @@ async def list_attachments(
     )
 
 
+async def delete_attachment(
+    registry: TenantConnectionRegistry,
+    tenant_id: str,
+    visit_id: str,
+    attachment_id: str,
+    storage: Storage,
+) -> None:
+    """Remove an uploaded image from a visit and delete the stored object.
+
+    The metadata is soft-deleted so the removal keeps its audit trail
+    (`deleted_at` / `deleted_by`), which also drops it from later listings.
+    """
+    repository = _attachment_repository(registry, tenant_id)
+    attachment = await _get_attachment(repository, attachment_id, visit_id)
+    if not await repository.soft_delete(attachment_id):
+        raise ApiError(404, "not_found", "Attachment not found")
+    await _delete_quietly(storage, attachment.storage_key)
+
+
 async def attachment_download(
     registry: TenantConnectionRegistry,
     tenant_id: str,
@@ -427,6 +446,7 @@ __all__ = [
     "capture_session_status",
     "capture_tenant_id",
     "create_capture_session",
+    "delete_attachment",
     "list_attachments",
     "resolve_capture_session",
     "revoke_capture_link",
