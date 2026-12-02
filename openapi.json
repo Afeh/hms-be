@@ -909,6 +909,18 @@
       "NextOfKinSchema": {
         "description": "A next-of-kin contact.",
         "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
           "name": {
             "maxLength": 150,
             "minLength": 1,
@@ -1061,6 +1073,25 @@
             ],
             "title": "Legacy Number"
           },
+          "marital_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "single",
+                  "married",
+                  "divorced",
+                  "widowed",
+                  "separated",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marital Status"
+          },
           "name": {
             "$ref": "#/components/schemas/PatientNameSchema"
           },
@@ -1071,6 +1102,18 @@
             "maxItems": 5,
             "title": "Next Of Kin",
             "type": "array"
+          },
+          "occupation": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occupation"
           },
           "paper_file": {
             "default": false,
@@ -1095,6 +1138,18 @@
             "title": "Phones",
             "type": "array"
           },
+          "religion": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Religion"
+          },
           "sex": {
             "default": "unknown",
             "enum": [
@@ -1105,6 +1160,18 @@
             ],
             "title": "Sex",
             "type": "string"
+          },
+          "state_of_origin": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Of Origin"
           }
         },
         "required": [
@@ -1387,6 +1454,25 @@
             ],
             "title": "Legacy Number"
           },
+          "marital_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "single",
+                  "married",
+                  "divorced",
+                  "widowed",
+                  "separated",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marital Status"
+          },
           "name": {
             "$ref": "#/components/schemas/PatientNameSchema"
           },
@@ -1396,6 +1482,17 @@
             },
             "title": "Next Of Kin",
             "type": "array"
+          },
+          "occupation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occupation"
           },
           "paper_file": {
             "title": "Paper File",
@@ -1439,6 +1536,17 @@
             "title": "Registration Date",
             "type": "string"
           },
+          "religion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Religion"
+          },
           "sex": {
             "enum": [
               "male",
@@ -1448,6 +1556,17 @@
             ],
             "title": "Sex",
             "type": "string"
+          },
+          "state_of_origin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Of Origin"
           },
           "status": {
             "enum": [
@@ -1514,6 +1633,25 @@
               }
             ]
           },
+          "marital_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "single",
+                  "married",
+                  "divorced",
+                  "widowed",
+                  "separated",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marital Status"
+          },
           "name": {
             "anyOf": [
               {
@@ -1538,6 +1676,18 @@
               }
             ],
             "title": "Next Of Kin"
+          },
+          "occupation": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occupation"
           },
           "paper_file": {
             "anyOf": [
@@ -1574,6 +1724,30 @@
               }
             ],
             "title": "Phones"
+          },
+          "religion": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Religion"
+          },
+          "state_of_origin": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Of Origin"
           }
         },
         "title": "PatientUpdate",
@@ -3420,7 +3594,7 @@
     },
     "/api/v1/patients": {
       "get": {
-        "description": "List the caller tenant's patients with status/date filters.",
+        "description": "List the caller tenant's patients with status/date filters and a search.",
         "operationId": "get_patients_api_v1_patients_get",
         "parameters": [
           {
@@ -3442,6 +3616,25 @@
                 }
               ],
               "title": "Status"
+            }
+          },
+          {
+            "description": "Directory search",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Directory search",
+              "title": "Q"
             }
           },
           {

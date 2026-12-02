@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 PatientSort = Literal["registration_date", "-registration_date", "name", "-name"]
 PatientSex = Literal["male", "female", "other", "unknown"]
 PatientStatus = Literal["active", "inactive", "deceased"]
+PatientMaritalStatus = Literal["single", "married", "divorced", "widowed", "separated", "other"]
 
 
 class PatientNameSchema(BaseModel):
@@ -56,6 +57,7 @@ class NextOfKinSchema(BaseModel):
     name: str = Field(min_length=1, max_length=150)
     relationship: str | None = Field(default=None, max_length=80)
     phone: str | None = Field(default=None, max_length=30)
+    address: str | None = Field(default=None, max_length=200)
 
 
 class PayerSchema(BaseModel):
@@ -75,6 +77,10 @@ class PatientCreate(BaseSchema):
     date_of_birth: date
     dob_approximate: bool = False
     sex: PatientSex = "unknown"
+    marital_status: PatientMaritalStatus | None = None
+    religion: str | None = Field(default=None, max_length=80)
+    state_of_origin: str | None = Field(default=None, max_length=100)
+    occupation: str | None = Field(default=None, max_length=100)
     phones: list[str] = Field(default_factory=list, max_length=5)
     address: PatientAddressSchema | None = None
     next_of_kin: list[NextOfKinSchema] = Field(default_factory=list, max_length=5)
@@ -102,6 +108,10 @@ class PatientUpdate(BaseSchema):
     """Editable patient fields for ``PATCH /patients/:id``."""
 
     name: PatientNameSchema | None = None
+    marital_status: PatientMaritalStatus | None = None
+    religion: str | None = Field(default=None, max_length=80)
+    state_of_origin: str | None = Field(default=None, max_length=100)
+    occupation: str | None = Field(default=None, max_length=100)
     phones: list[str] | None = Field(default=None, max_length=5)
     address: PatientAddressSchema | None = None
     next_of_kin: list[NextOfKinSchema] | None = Field(default=None, max_length=5)
@@ -138,6 +148,10 @@ class PatientResponse(BaseModel):
     date_of_birth: date
     dob_approximate: bool
     sex: PatientSex
+    marital_status: PatientMaritalStatus | None = None
+    religion: str | None = None
+    state_of_origin: str | None = None
+    occupation: str | None = None
     phones: list[str]
     address: PatientAddressSchema | None = None
     next_of_kin: list[NextOfKinSchema]
@@ -170,6 +184,10 @@ class PatientResponse(BaseModel):
             date_of_birth=patient.date_of_birth.date(),
             dob_approximate=patient.dob_approximate,
             sex=patient.sex,
+            marital_status=patient.marital_status,
+            religion=patient.religion,
+            state_of_origin=patient.state_of_origin,
+            occupation=patient.occupation,
             phones=patient.phones,
             address=(
                 None
@@ -246,6 +264,7 @@ __all__ = [
     "PatientCreate",
     "PatientListItem",
     "PatientListResponse",
+    "PatientMaritalStatus",
     "PatientNameSchema",
     "PatientResponse",
     "PatientSex",

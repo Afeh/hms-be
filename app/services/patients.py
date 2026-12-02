@@ -158,6 +158,10 @@ async def register_patient(
             date_of_birth=_date_to_datetime(payload.date_of_birth),
             dob_approximate=payload.dob_approximate,
             sex=payload.sex,
+            marital_status=payload.marital_status,
+            religion=payload.religion,
+            state_of_origin=payload.state_of_origin,
+            occupation=payload.occupation,
             phones=phone_numbers,
             address=(
                 None if payload.address is None else PatientAddress(**payload.address.model_dump())
@@ -195,6 +199,7 @@ async def list_patients(
     tenant_id: str,
     *,
     status: PatientStatus | None,
+    search: str | None,
     registered_from: date | None,
     registered_to: date | None,
     sort: PatientSort,
@@ -205,6 +210,7 @@ async def list_patients(
     try:
         return await _repository(registry, tenant_id).list_patients(
             status=status,
+            search=search,
             registered_from=start,
             registered_to=end,
             sort=sort,
@@ -235,6 +241,10 @@ async def update_patient(
         name = PatientName(**payload.name.model_dump())
         changes["name"] = name.model_dump()
         changes["display_name"] = patient_display_name(name)
+    for field in ("marital_status", "religion", "state_of_origin", "occupation"):
+        # Presence rather than truthiness, so a mistyped value can be cleared.
+        if field in payload.model_fields_set:
+            changes[field] = getattr(payload, field)
     if payload.phones is not None:
         changes["phones"] = [normalize_phone(phone, country) for phone in payload.phones]
     if payload.address is not None:

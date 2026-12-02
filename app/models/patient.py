@@ -11,6 +11,7 @@ from app.db.tenancy import TenantDocument
 
 PatientStatus = Literal["active", "inactive", "deceased"]
 PatientSex = Literal["male", "female", "other", "unknown"]
+PatientMaritalStatus = Literal["single", "married", "divorced", "widowed", "separated", "other"]
 
 
 class PatientName(BaseModel):
@@ -51,6 +52,7 @@ class NextOfKin(BaseModel):
     name: str
     relationship: str | None = None
     phone: str | None = None
+    address: str | None = None
 
 
 class Payer(BaseModel):
@@ -72,6 +74,10 @@ class Patient(TenantDocument):
     date_of_birth: datetime
     dob_approximate: bool = False
     sex: PatientSex = "unknown"
+    marital_status: PatientMaritalStatus | None = None
+    religion: str | None = None
+    state_of_origin: str | None = None
+    occupation: str | None = None
     phones: list[str] = Field(default_factory=list)
     address: PatientAddress | None = None
     next_of_kin: list[NextOfKin] = Field(default_factory=list)
@@ -94,6 +100,7 @@ __all__ = [
     "NextOfKin",
     "Patient",
     "PatientAddress",
+    "PatientMaritalStatus",
     "PatientName",
     "PatientSex",
     "PatientStatus",
