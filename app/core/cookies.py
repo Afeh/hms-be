@@ -4,9 +4,10 @@ The API also returns the token pair in the login body for native and
 server-to-server clients. Browser clients should rely on these HttpOnly cookies;
 JavaScript never needs to read or persist the tokens.
 
-Both cookies use the same path and security attributes so a single sign-out
-always clears the pair. ``SameSite=Lax`` is the default; cross-site frontends
-must opt into ``SameSite=None`` together with a Secure cookie and HTTPS.
+Both cookies use the same path, so a single sign-out always clears the pair. The
+access cookie is ``SameSite=Lax``; the refresh cookie defaults to
+``SameSite=None`` wherever cookies are Secure, because a frontend on another
+site only gets it back on a cross-site refresh call that way.
 """
 
 from __future__ import annotations
@@ -59,20 +60,23 @@ def set_auth_cookies(
         domain=settings.auth_cookie_domain,
         secure=settings.secure_auth_cookies,
         httponly=True,
-        samesite=settings.auth_cookie_samesite,
+        samesite=settings.refresh_cookie_samesite,
     )
 
 
 def clear_auth_cookies(response: Response, settings: Settings) -> None:
     """Expire both browser token cookies; safe when they were never set."""
-    for name in (ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE):
+    for name, samesite in (
+        (ACCESS_TOKEN_COOKIE, settings.auth_cookie_samesite),
+        (REFRESH_TOKEN_COOKIE, settings.refresh_cookie_samesite),
+    ):
         response.delete_cookie(
             name,
             path=COOKIE_PATH,
             domain=settings.auth_cookie_domain,
             secure=settings.secure_auth_cookies,
             httponly=True,
-            samesite=settings.auth_cookie_samesite,
+            samesite=samesite,
         )
 
 

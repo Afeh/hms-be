@@ -96,14 +96,23 @@ browser client can omit the header entirely.
 Cookie settings:
 
 ```bash
-# AUTH_COOKIE_SECURE=true     # default: off locally, on in staging/production
-AUTH_COOKIE_SAMESITE=lax      # use none + secure for a cross-site frontend
+# AUTH_COOKIE_SECURE=true            # default: off locally, on in staging/production
+AUTH_COOKIE_SAMESITE=lax             # access cookie
+# AUTH_REFRESH_COOKIE_SAMESITE=none  # default: none where Secure is on, else lax
 # AUTH_COOKIE_DOMAIN=
 ```
 
 For a browser frontend, enable CORS credentials on the server and send requests
 with `credentials: "include"` (fetch) or `withCredentials: true` (Axios). With
 `SameSite=None`, HTTPS and `AUTH_COOKIE_SECURE=true` are required.
+
+The access cookie stays `SameSite=Lax`; the refresh cookie defaults to
+`SameSite=None` whenever cookies are Secure, because a frontend served from a
+different site (for example Vercel app + Fly API) otherwise loses the cookie on
+every refresh call and the browser session ends when the access token expires.
+Browsers that block third-party cookies entirely still drop it, so a frontend and
+API on the same registrable domain (or a same-origin `/api` proxy) is the durable
+setup.
 
 ## Seeding (local development)
 
