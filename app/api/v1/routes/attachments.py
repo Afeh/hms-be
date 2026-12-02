@@ -17,6 +17,7 @@ from app.schemas.attachment_capture import CaptureSessionResponse
 from app.services.attachments import (
     attachment_download,
     create_capture_session,
+    delete_attachment,
     list_attachments,
     revoke_capture_session,
     upload_attachment,
@@ -164,6 +165,23 @@ async def get_visit_attachment_url(
         storage,
     )
     return {"download": download}
+
+
+@router.delete(
+    "/visits/{visit_id}/attachments/{attachment_id}",
+    dependencies=[Depends(require_permission("document:capture"))],
+)
+@response_message("Image deleted successfully")
+async def delete_visit_attachment(
+    visit_id: str,
+    attachment_id: str,
+    registry: Annotated[TenantConnectionRegistry, Depends(get_registry)],
+    storage: Annotated[Storage, Depends(get_storage)],
+) -> dict[str, bool]:
+    """Delete an uploaded image and its stored object."""
+    tenant_id = _require_tenant_id()
+    await delete_attachment(registry, tenant_id, visit_id, attachment_id, storage)
+    return {"deleted": True}
 
 
 __all__ = ["router"]

@@ -4997,6 +4997,62 @@
         ]
       }
     },
+    "/api/v1/visits/{visit_id}/attachments/{attachment_id}": {
+      "delete": {
+        "description": "Delete an uploaded image and its stored object.",
+        "operationId": "delete_visit_attachment_api_v1_visits__visit_id__attachments__attachment_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "required": true,
+            "schema": {
+              "title": "Visit Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "title": "Attachment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "title": "Response Delete Visit Attachment Api V1 Visits  Visit Id  Attachments  Attachment Id  Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Visit Attachment",
+        "tags": [
+          "visit attachments"
+        ]
+      }
+    },
     "/api/v1/visits/{visit_id}/attachments/{attachment_id}/url": {
       "get": {
         "description": "Return a fresh short-lived download URL for an uploaded image.",
