@@ -5,6 +5,8 @@ __pycache__/
 .env
 .env.local
 
+scripts/.import/
+
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/

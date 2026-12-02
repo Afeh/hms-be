@@ -100,11 +100,13 @@ async def _allocate_number(
     format_config: PatientIdFormat,
     tenant_slug: str,
     sequence: int | None,
+    registration_year: int | None = None,
 ) -> str:
     for _ in range(MAX_PATIENT_NUMBER_ATTEMPTS):
         candidate = generate_patient_id(
             format_config,
             tenant_slug=tenant_slug,
+            registration_year=registration_year,
             sequence=sequence,
         )
         if await repo.find_by_number(candidate) is None:
@@ -120,8 +122,14 @@ async def register_patient(
     payload: PatientCreate,
     registry: TenantConnectionRegistry,
     tenant_id: str,
+    *,
+    registration_date: datetime | None = None,
 ) -> Patient:
-    """Create a patient with a tenant-formatted, unique patient number."""
+    """Create a patient with a tenant-formatted, unique patient number.
+
+    ``registration_date`` exists for back-filling records that were registered on
+    paper earlier; it also decides the year in the generated patient number.
+    """
     tenant = await TenantStore(registry).get_by_id(tenant_id)
     if tenant is None:
         raise ApiError(404, "not_found", "Tenant not found")
@@ -143,6 +151,7 @@ async def register_patient(
         for contact in payload.next_of_kin
     ]
     name = PatientName(**payload.name.model_dump())
+    registered_at = registration_date or datetime.now(UTC)
 
     for _ in range(MAX_PATIENT_NUMBER_ATTEMPTS):
         patient_number = await _allocate_number(
@@ -150,6 +159,7 @@ async def register_patient(
             format_config=format_config,
             tenant_slug=tenant.slug,
             sequence=sequence,
+            registration_year=registered_at.year,
         )
         patient = Patient(
             tenant_id=tenant_id,
@@ -170,6 +180,7 @@ async def register_patient(
             payer=None if payload.payer is None else Payer(**payload.payer.model_dump()),
             legacy_number=payload.legacy_number,
             paper_file=payload.paper_file,
+            registration_date=registered_at,
             display_name=patient_display_name(name),
         )
         try:
