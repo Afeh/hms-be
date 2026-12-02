@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -15,6 +16,21 @@ from app.utils.pagination import InvalidCursorError, decode_cursor, encode_curso
 
 PATIENTS_COLLECTION = "patients"
 MAX_PAGE_SIZE = 100
+MAX_SEARCH_LENGTH = 100
+
+#: Fields the directory search matches, compared case-insensitively as substrings.
+SEARCH_FIELDS: tuple[str, ...] = (
+    "display_name",
+    "patient_number",
+    "legacy_number",
+    "phones",
+    "marital_status",
+    "religion",
+    "state_of_origin",
+    "occupation",
+    "next_of_kin.name",
+    "next_of_kin.address",
+)
 
 PatientSort = Literal["registration_date", "-registration_date", "name", "-name"]
 
@@ -113,16 +129,17 @@ class PatientRepository(TenantRepository[Patient]):
         self,
         *,
         status: PatientStatus | None = None,
+        search: str | None = None,
         registered_from: datetime | None = None,
         registered_to: datetime | None = None,
         sort: PatientSort = "-registration_date",
         limit: int = 25,
         cursor: str | None = None,
     ) -> tuple[list[Patient], str | None]:
-        """List patients with the demo filters and cursor paging."""
-        query: dict[str, object] = {"deleted_at": None}
+        """List patients with the demo filters, directory search and cursor paging."""
+        filters: list[dict[str, object]] = [{"deleted_at": None}]
         if status is not None:
-            query["status"] = status
+            filters.append({"status": status})
 
         registration_range: dict[str, datetime] = {}
         if registered_from is not None:
@@ -130,14 +147,21 @@ class PatientRepository(TenantRepository[Patient]):
         if registered_to is not None:
             registration_range["$lt"] = registered_to
         if registration_range:
-            query["registration_date"] = registration_range
+            filters.append({"registration_date": registration_range})
+
+        needle = (search or "").strip()[:MAX_SEARCH_LENGTH]
+        if needle:
+            pattern = {"$regex": re.escape(needle), "$options": "i"}
+            filters.append({"$or": [{field: pattern} for field in SEARCH_FIELDS]})
 
         direction = -1 if sort.startswith("-") else 1
         field = "display_name" if sort.endswith("name") else "registration_date"
         limit = max(1, min(limit, MAX_PAGE_SIZE))
 
         if cursor is not None:
-            query.update(self._cursor_filter(cursor, field, direction))
+            filters.append(self._cursor_filter(cursor, field, direction))
+
+        query: dict[str, object] = filters[0] if len(filters) == 1 else {"$and": filters}
 
         documents = [
             document
@@ -186,4 +210,10 @@ class PatientRepository(TenantRepository[Patient]):
         }
 
 
-__all__ = ["PATIENTS_COLLECTION", "PatientRepository", "PatientSort"]
+__all__ = [
+    "MAX_SEARCH_LENGTH",
+    "PATIENTS_COLLECTION",
+    "SEARCH_FIELDS",
+    "PatientRepository",
+    "PatientSort",
+]

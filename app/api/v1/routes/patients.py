@@ -87,18 +87,20 @@ async def create_patient(
 async def get_patients(
     registry: Annotated[TenantConnectionRegistry, Depends(get_registry)],
     status: PatientStatus | None = None,
+    q: Annotated[str | None, Query(max_length=100, description="Directory search")] = None,
     registered_from: date | None = None,
     registered_to: date | None = None,
     sort: PatientSort = "-registration_date",
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
     cursor: str | None = None,
 ) -> PatientListResponse:
-    """List the caller tenant's patients with status/date filters."""
+    """List the caller tenant's patients with status/date filters and a search."""
     tenant_id = _require_tenant_id()
     patients, next_cursor = await list_patients(
         registry,
         tenant_id,
         status=status,
+        search=q,
         registered_from=registered_from,
         registered_to=registered_to,
         sort=sort,

@@ -188,6 +188,55 @@ async def test_create_patient_allocates_tenant_number_and_normalises_phones(
         assert response.headers["etag"] == '"1"'
 
 
+async def test_background_fields_round_trip_and_are_searchable(
+    registry: TenantConnectionRegistry,
+) -> None:
+    account = await _account(registry)
+    async for client in _client(registry):
+        created = await client.post(
+            "/api/v1/patients",
+            json=_payload(
+                marital_status="married",
+                religion="Christianity",
+                state_of_origin="Enugu",
+                occupation="Trader",
+                next_of_kin=[
+                    {
+                        "name": "Emeka Okafor",
+                        "relationship": "brother",
+                        "phone": "0806 234 5678",
+                        "address": "5 Nsukka Road",
+                    }
+                ],
+            ),
+            headers=_headers(account),
+        )
+        assert created.status_code == 201, created.text
+        patient = created.json()["data"]["patient"]
+        assert patient["marital_status"] == "married"
+        assert patient["religion"] == "Christianity"
+        assert patient["state_of_origin"] == "Enugu"
+        assert patient["occupation"] == "Trader"
+        assert patient["next_of_kin"][0]["address"] == "5 Nsukka Road"
+
+        for needle in ("Christianity", "enugu", "TRADER", "married", "Nsukka"):
+            found = await client.get(f"/api/v1/patients?q={needle}", headers=_headers(account))
+            assert found.status_code == 200, found.text
+            assert [item["_id"] for item in found.json()["data"]["patients"]] == [patient["_id"]]
+
+        missing = await client.get("/api/v1/patients?q=muslim", headers=_headers(account))
+        assert missing.status_code == 200
+        assert missing.json()["data"]["patients"] == []
+
+        cleared = await client.patch(
+            f"/api/v1/patients/{patient['_id']}",
+            json={"occupation": None},
+            headers={**_headers(account), "If-Match": '"1"'},
+        )
+        assert cleared.status_code == 200, cleared.text
+        assert cleared.json()["data"]["patient"]["occupation"] is None
+
+
 async def test_get_and_list_are_scoped_to_the_callers_tenant(
     registry: TenantConnectionRegistry,
 ) -> None:
