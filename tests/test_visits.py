@@ -823,3 +823,59 @@ async def test_visit_images_can_be_deleted(registry: TenantConnectionRegistry) -
             headers=_headers(reader),
         )
         assert denied.status_code == 403
+
+
+async def test_visit_image_rotation_is_saved_without_changing_the_file(
+    registry: TenantConnectionRegistry,
+) -> None:
+    account = await _account(registry)
+    storage = FakeStorage()
+    async for client in _client(registry, storage, storage_max_image_bytes=10):
+        patient = await _create_patient(client, account)
+        visit = await _create_visit(client, account, patient["_id"])
+        visit_id = visit["_id"]
+        created = await client.post(
+            f"/api/v1/visits/{visit_id}/attachments",
+            files={"file": ("wound.jpg", b"12345", "image/jpeg")},
+            headers=_headers(account),
+        )
+        assert created.status_code == 201, created.text
+        attachment = created.json()["data"]["attachment"]
+        attachment_id = attachment["_id"]
+        key = storage.last_upload_key
+        assert key is not None
+        assert attachment["rotation"] == 0
+
+        rotated = await client.patch(
+            f"/api/v1/visits/{visit_id}/attachments/{attachment_id}",
+            json={"rotation": 90},
+            headers=_headers(account),
+        )
+        assert rotated.status_code == 200, rotated.text
+        body = rotated.json()["data"]["attachment"]
+        assert body["rotation"] == 90
+        assert body["version"] == attachment["version"] + 1
+        # The stored object is untouched; only the display metadata changed.
+        assert storage.objects[key] == ("image/jpeg", b"12345")
+
+        listed = await client.get(
+            f"/api/v1/visits/{visit_id}/attachments",
+            headers=_headers(account),
+        )
+        assert listed.status_code == 200, listed.text
+        assert listed.json()["data"]["attachments"][0]["rotation"] == 90
+
+        invalid = await client.patch(
+            f"/api/v1/visits/{visit_id}/attachments/{attachment_id}",
+            json={"rotation": 45},
+            headers=_headers(account),
+        )
+        assert invalid.status_code == 422
+
+        reader = await _account(registry, code="RDR", permissions=["document:read"])
+        denied = await client.patch(
+            f"/api/v1/visits/{visit_id}/attachments/{attachment_id}",
+            json={"rotation": 180},
+            headers=_headers(reader),
+        )
+        assert denied.status_code == 403

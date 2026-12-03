@@ -166,6 +166,17 @@
             "title": "Patient Id",
             "type": "string"
           },
+          "rotation": {
+            "default": 0,
+            "enum": [
+              0,
+              90,
+              180,
+              270
+            ],
+            "title": "Rotation",
+            "type": "integer"
+          },
           "size_bytes": {
             "title": "Size Bytes",
             "type": "integer"
@@ -221,6 +232,27 @@
           "version"
         ],
         "title": "AttachmentResponse",
+        "type": "object"
+      },
+      "AttachmentRotate": {
+        "additionalProperties": false,
+        "description": "A clockwise display rotation to apply to an uploaded image.",
+        "properties": {
+          "rotation": {
+            "enum": [
+              0,
+              90,
+              180,
+              270
+            ],
+            "title": "Rotation",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rotation"
+        ],
+        "title": "AttachmentRotate",
         "type": "object"
       },
       "Body_upload_capture_image_api_v1_capture__token__attachments_post": {
@@ -5131,6 +5163,70 @@
           }
         },
         "summary": "Delete Visit Attachment",
+        "tags": [
+          "visit attachments"
+        ]
+      },
+      "patch": {
+        "description": "Rotate how an image is displayed without re-encoding the stored file.",
+        "operationId": "rotate_visit_attachment_api_v1_visits__visit_id__attachments__attachment_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "required": true,
+            "schema": {
+              "title": "Visit Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachment_id",
+            "required": true,
+            "schema": {
+              "title": "Attachment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachmentRotate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/AttachmentResponse"
+                  },
+                  "title": "Response Rotate Visit Attachment Api V1 Visits  Visit Id  Attachments  Attachment Id  Patch",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rotate Visit Attachment",
         "tags": [
           "visit attachments"
         ]
