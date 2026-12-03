@@ -96,7 +96,7 @@ async def get_patients(
 ) -> PatientListResponse:
     """List the caller tenant's patients with status/date filters and a search."""
     tenant_id = _require_tenant_id()
-    patients, next_cursor = await list_patients(
+    patients, next_cursor, total = await list_patients(
         registry,
         tenant_id,
         status=status,
@@ -110,6 +110,7 @@ async def get_patients(
     return PatientListResponse(
         patients=[patient_list_item(patient) for patient in patients],
         next_cursor=next_cursor,
+        total=total,
     )
 
 

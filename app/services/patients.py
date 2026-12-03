@@ -216,10 +216,11 @@ async def list_patients(
     sort: PatientSort,
     limit: int,
     cursor: str | None,
-) -> tuple[list[Patient], str | None]:
+) -> tuple[list[Patient], str | None, int]:
     start, end = _date_bounds(registered_from, registered_to)
+    repo = _repository(registry, tenant_id)
     try:
-        return await _repository(registry, tenant_id).list_patients(
+        patients, next_cursor = await repo.list_patients(
             status=status,
             search=search,
             registered_from=start,
@@ -230,6 +231,13 @@ async def list_patients(
         )
     except InvalidCursorError as exc:
         raise ApiError(400, "invalid_cursor", "The pagination cursor is invalid") from exc
+    total = await repo.count_patients(
+        status=status,
+        search=search,
+        registered_from=start,
+        registered_to=end,
+    )
+    return patients, next_cursor, total
 
 
 async def update_patient(

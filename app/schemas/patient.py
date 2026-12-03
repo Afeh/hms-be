@@ -256,6 +256,7 @@ class PatientListResponse(BaseModel):
 
     patients: list[PatientListItem]
     next_cursor: str | None = None
+    total: int
 
 
 __all__ = [
