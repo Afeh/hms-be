@@ -39,6 +39,7 @@ from app.schemas.platform import (
     PlatformTenantCreate,
     PlatformTenantOut,
 )
+from app.services.sessions import revoke_all_for_identity
 
 INVALID_CREDENTIALS = "Invalid email or password"
 
@@ -357,6 +358,64 @@ async def create_staff(
     )
 
 
+async def remove_staff(
+    registry: TenantConnectionRegistry,
+    *,
+    tenant_id: str,
+    user_id: str,
+    actor: PlatformUser,
+    now: datetime | None = None,
+) -> PlatformStaffOut:
+    """Soft-remove a membership and revoke every credential it still holds.
+
+    The row is kept for audit history: ``status`` becomes ``removed`` and
+    ``deleted_at`` hides it from listings, sign-in and permission checks.
+    """
+    now = now or datetime.now(UTC)
+    target = next(
+        (member for member in await list_tenant_staff(registry, tenant_id) if member.id == user_id),
+        None,
+    )
+    object_id = _object_id(user_id)
+    if target is None or object_id is None:
+        raise ApiError(404, "not_found", "Staff member not found")
+
+    with run_as_system(f"platform: remove staff from tenant {tenant_id}"):
+        document = await registry.database[USERS_COLLECTION].find_one_and_update(
+            {"_id": object_id, "tenant_id": tenant_id, "deleted_at": None},
+            {
+                "$set": {
+                    "status": "removed",
+                    "removed_at": now,
+                    "removed_by": actor.email,
+                    "deleted_at": now,
+                    "deleted_by": actor.email,
+                    "updated_at": now,
+                },
+                "$inc": {"version": 1, "perm_version": 1},
+            },
+            return_document=True,
+        )
+    if document is None:
+        raise ApiError(404, "not_found", "Staff member not found")
+
+    if target.identity_id:
+        # Revoking the identity's sessions also stops refresh-token reuse; any
+        # outstanding access token stops working because the membership is gone.
+        await revoke_all_for_identity(registry, target.identity_id, reason="admin", now=now)
+
+    await write_platform_audit(
+        registry,
+        actor_id=actor.id,
+        actor_email=actor.email,
+        action="platform.staff.remove",
+        target_tenant_id=tenant_id,
+        target_user_id=user_id,
+        detail={"email": target.email, "roles": target.role_keys},
+    )
+    return target.model_copy(update={"status": "removed"})
+
+
 # ---------------------------------------------------------------------------
 # Provisioning helpers
 # ---------------------------------------------------------------------------
@@ -456,6 +515,10 @@ async def _active_membership(
         )
 
 
+def _object_id(value: str) -> ObjectId | None:
+    return ObjectId(value) if ObjectId.is_valid(value) else None
+
+
 def _person_name(name: PlatformName) -> PersonName:
     return PersonName(given=list(name.given), family=name.family)
 
@@ -485,4 +548,5 @@ __all__ = [
     "list_tenants",
     "login_platform_user",
     "provision_tenant",
+    "remove_staff",
 ]

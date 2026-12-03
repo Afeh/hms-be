@@ -4677,6 +4677,60 @@
         ]
       }
     },
+    "/api/v1/platform/tenants/{tenant_id}/staff/{user_id}": {
+      "delete": {
+        "description": "Remove a hospital staff member and revoke their access.",
+        "operationId": "remove_tenant_staff_api_v1_platform_tenants__tenant_id__staff__user_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Remove Tenant Staff Api V1 Platform Tenants  Tenant Id  Staff  User Id  Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Tenant Staff",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
     "/api/v1/tenant": {
       "get": {
         "description": "Return the calling tenant's profile.\n\nThe tenant ID comes from the verified request context (set by authentication\nmiddleware or by ``run_as_system`` in tests).  A missing context means the\nrequest was not authenticated and returns 401.",

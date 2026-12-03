@@ -156,4 +156,20 @@ async def create_tenant_staff(
     return {"staff": staff.model_dump()}
 
 
+@router.delete("/tenants/{tenant_id}/staff/{user_id}")
+@response_message("Staff member removed successfully")
+async def remove_tenant_staff(
+    tenant_id: str,
+    user_id: str,
+    request: Request,
+    actor: Annotated[PlatformUser, Depends(require_platform_admin)],
+) -> dict[str, Any]:
+    """Remove a hospital staff member and revoke their access."""
+    registry: TenantConnectionRegistry = request.app.state.registry
+    staff = await platform_service.remove_staff(
+        registry, tenant_id=tenant_id, user_id=user_id, actor=actor
+    )
+    return {"staff": staff.model_dump()}
+
+
 __all__ = ["router"]

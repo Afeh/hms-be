@@ -273,3 +273,64 @@ async def test_provisioning_writes_platform_audit(
     assert created is not None
     assert created["actor_email"] == PLATFORM_EMAIL
     assert created["created_at"] <= datetime.now(UTC)
+
+
+async def test_remove_staff_revokes_access_and_hides_the_member(
+    api: tuple[AsyncClient, TenantConnectionRegistry, Settings],
+) -> None:
+    client, registry, _ = api
+    token = await _platform_token(client, registry)
+    created = await client.post(
+        "/api/v1/platform/tenants", json=_tenant_payload(), headers=_auth(token)
+    )
+    tenant_id = created.json()["data"]["tenant"]["id"]
+
+    nurse_email = f"nurse-{uuid.uuid4().hex[:6]}@shalom.example"
+    created_staff = await client.post(
+        f"/api/v1/platform/tenants/{tenant_id}/staff",
+        json={
+            "email": nurse_email,
+            "name": {"given": ["Grace"], "family": "Mensah"},
+            "role_key": "nurse",
+            "password": PASSWORD,
+        },
+        headers=_auth(token),
+    )
+    assert created_staff.status_code == 201, created_staff.text
+    staff_id = created_staff.json()["data"]["staff"]["id"]
+
+    login = await client.post(
+        "/api/v1/auth/login", json={"email": nurse_email, "password": PASSWORD}
+    )
+    assert login.status_code == 200, login.text
+    nurse_token = login.json()["data"]["access_token"]
+
+    removed = await client.delete(
+        f"/api/v1/platform/tenants/{tenant_id}/staff/{staff_id}", headers=_auth(token)
+    )
+    assert removed.status_code == 200, removed.text
+    assert removed.json()["data"]["staff"]["status"] == "removed"
+
+    listing = await client.get(f"/api/v1/platform/tenants/{tenant_id}/staff", headers=_auth(token))
+    assert staff_id not in {member["id"] for member in listing.json()["data"]["staff"]}
+
+    # The membership is gone, so the token minted before removal no longer resolves.
+    stale = await client.get("/api/v1/auth/me", headers=_auth(nurse_token))
+    assert stale.status_code == 401
+
+    again = await client.post(
+        "/api/v1/auth/login", json={"email": nurse_email, "password": PASSWORD}
+    )
+    assert again.status_code == 403
+    assert again.json()["data"]["code"] == "account_deactivated"
+
+    twice = await client.delete(
+        f"/api/v1/platform/tenants/{tenant_id}/staff/{staff_id}", headers=_auth(token)
+    )
+    assert twice.status_code == 404
+
+    audit = await registry.database["platform_audit_logs"].find_one(
+        {"action": "platform.staff.remove"}
+    )
+    assert audit is not None
+    assert audit["target_user_id"] == staff_id
