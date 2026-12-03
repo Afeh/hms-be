@@ -115,6 +115,21 @@ class LogoutResponse(BaseModel):
     signed_out: bool = True
 
 
+class ChangePasswordRequest(BaseSchema):
+    """Body for ``POST /auth/change-password``."""
+
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=1, max_length=128)
+
+
+class ChangePasswordResponse(BaseModel):
+    """The password was replaced; every session was signed out."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    changed: bool = True
+
+
 class MeUser(BaseModel):
     """The caller's identity and membership fields exposed by ``GET /auth/me``."""
 
@@ -177,6 +192,8 @@ def tenant_profile(tenant: Tenant) -> TenantProfileResponse:
 
 
 __all__ = [
+    "ChangePasswordRequest",
+    "ChangePasswordResponse",
     "LoginRequest",
     "LoginResponse",
     "LoginUser",

@@ -9,12 +9,14 @@ indistinguishable to avoid revealing whether an email exists.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 
 from app.core.config import Settings
+from app.core.context import current_context
 from app.core.errors import ApiError
 from app.core.security import (
     dummy_password_hash,
+    ensure_password_policy,
     hash_password,
     verify_password,
 )
@@ -30,8 +32,9 @@ from app.models.identity import Identity
 from app.models.role import Role
 from app.models.tenant import Tenant
 from app.models.user import User
+from app.schemas.envelope import ErrorDetail
 from app.services.audit import record
-from app.services.sessions import IssuedSession, create_session
+from app.services.sessions import IssuedSession, create_session, revoke_all_for_identity
 
 INVALID_CREDENTIALS = "Invalid email or password"
 
@@ -151,4 +154,65 @@ async def login(
     )
 
 
-__all__ = ["INVALID_CREDENTIALS", "LoginResult", "login"]
+async def change_password(
+    registry: TenantConnectionRegistry,
+    *,
+    identity: Identity,
+    current_password: str,
+    new_password: str,
+    now: datetime | None = None,
+) -> None:
+    """Replace the caller's password and end every session it protected.
+
+    The password lives on the global identity, so this signs out every device —
+    including the caller — rather than leaving a session that outlives the secret.
+    """
+    identity_id = identity.id
+    if identity_id is None:
+        raise ApiError(401, "unauthenticated", "Authentication is required")
+
+    check = verify_password(current_password, identity.password_hash)
+    if not check.valid:
+        record(
+            "auth.password.change",
+            outcome="failure",
+            actor_id=identity_id,
+            reason="invalid_current_password",
+        )
+        raise ApiError(
+            400,
+            "invalid_password",
+            "Your current password is not correct",
+            errors=[ErrorDetail(field="current_password", message="password is incorrect")],
+        )
+
+    ensure_password_policy(new_password)
+    if verify_password(new_password, identity.password_hash).valid:
+        raise ApiError(
+            422,
+            "same_password",
+            "Choose a password you have not used here before",
+            errors=[
+                ErrorDetail(field="new_password", message="must differ from the current password")
+            ],
+        )
+
+    changed_at = now or datetime.now(UTC)
+    await IdentityRepository(registry).update(
+        identity_id,
+        {
+            "password_hash": hash_password(new_password),
+            "password_changed_at": changed_at,
+        },
+    )
+    await revoke_all_for_identity(registry, identity_id, now=changed_at)
+    context = current_context()
+    record(
+        "auth.password.change",
+        tenant_id=context.tenant_id if context else None,
+        actor_id=identity_id,
+        reason="success",
+    )
+
+
+__all__ = ["INVALID_CREDENTIALS", "LoginResult", "change_password", "login"]

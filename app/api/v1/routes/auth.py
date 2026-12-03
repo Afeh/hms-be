@@ -1,7 +1,8 @@
 """Authentication routes: login, refresh, logout and the caller's profile.
 
-The sprint exposes login, refresh, logout and the caller's profile. MFA and
-lockout endpoints are deliberately deferred; login is still rate limited per IP.
+The sprint exposes login, refresh, logout, password change and the caller's
+profile. MFA and lockout endpoints are deliberately deferred; login is still
+rate limited per IP.
 """
 
 from __future__ import annotations
@@ -27,6 +28,8 @@ from app.core.rate_limit import rate_limit
 from app.core.security import TokenValidationError, decode_access_token
 from app.db import TenantConnectionRegistry
 from app.schemas.auth import (
+    ChangePasswordRequest,
+    ChangePasswordResponse,
     LoginRequest,
     LoginResponse,
     LoginUser,
@@ -38,6 +41,7 @@ from app.schemas.auth import (
     RoleSummary,
     tenant_profile,
 )
+from app.services.auth import change_password as update_password
 from app.services.auth import login as authenticate
 from app.services.sessions import revoke_refresh_token, revoke_session, rotate_refresh_token
 
@@ -161,6 +165,26 @@ async def logout(
 
     clear_auth_cookies(response, settings)
     return LogoutResponse()
+
+
+@router.post("/change-password")
+@response_message("Password changed successfully")
+async def change_password(
+    body: ChangePasswordRequest,
+    response: Response,
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+    registry: Annotated[TenantConnectionRegistry, Depends(get_registry)],
+) -> ChangePasswordResponse:
+    """Replace the caller's password, then sign every device out."""
+    await update_password(
+        registry,
+        identity=current_user.identity,
+        current_password=body.current_password,
+        new_password=body.new_password,
+    )
+    clear_auth_cookies(response, settings)
+    return ChangePasswordResponse()
 
 
 @router.get("/me")
