@@ -416,3 +416,67 @@ async def test_login_records_last_login(
     assert identity["last_login_at"] is not None
     assert membership is not None
     assert membership["last_login_at"] is not None
+
+
+async def test_change_password_requires_the_current_password_and_signs_sessions_out(
+    registry: TenantConnectionRegistry,
+) -> None:
+    account = await _account(registry)
+    new_password = "A-new-secret-42!"
+    async for client, _ in _run(registry):
+        login = await client.post(
+            "/api/v1/auth/login",
+            json={"email": account["email"], "password": PASSWORD},
+        )
+        assert login.status_code == 200, login.text
+        access_token = login.json()["data"]["access_token"]
+        headers = {"Authorization": f"Bearer {access_token}"}
+
+        wrong = await client.post(
+            "/api/v1/auth/change-password",
+            headers=headers,
+            json={"current_password": "not-the-password", "new_password": new_password},
+        )
+        assert wrong.status_code == 400, wrong.text
+        assert wrong.json()["data"]["code"] == "invalid_password"
+
+        weak = await client.post(
+            "/api/v1/auth/change-password",
+            headers=headers,
+            json={"current_password": PASSWORD, "new_password": "short"},
+        )
+        assert weak.status_code == 422, weak.text
+        assert weak.json()["data"]["code"] == "weak_password"
+
+        unchanged = await client.post(
+            "/api/v1/auth/change-password",
+            headers=headers,
+            json={"current_password": PASSWORD, "new_password": PASSWORD},
+        )
+        assert unchanged.status_code == 422, unchanged.text
+        assert unchanged.json()["data"]["code"] == "same_password"
+
+        changed = await client.post(
+            "/api/v1/auth/change-password",
+            headers=headers,
+            json={"current_password": PASSWORD, "new_password": new_password},
+        )
+        assert changed.status_code == 200, changed.text
+        assert changed.json()["data"]["changed"] is True
+        assert client.cookies.get(ACCESS_TOKEN_COOKIE) is None
+
+        expired = await client.get("/api/v1/auth/me", headers=headers)
+        assert expired.status_code == 401
+        assert expired.json()["data"]["code"] == "session_expired"
+
+        old_login = await client.post(
+            "/api/v1/auth/login",
+            json={"email": account["email"], "password": PASSWORD},
+        )
+        assert old_login.status_code == 401
+
+        new_login = await client.post(
+            "/api/v1/auth/login",
+            json={"email": account["email"], "password": new_password},
+        )
+        assert new_login.status_code == 200, new_login.text
