@@ -12,7 +12,12 @@ from app.core.config import Settings
 from app.core.context import get_context
 from app.core.errors import ApiError
 from app.db import TenantConnectionRegistry
-from app.schemas.attachment import AttachmentListResponse, AttachmentResponse, DownloadUrlSchema
+from app.schemas.attachment import (
+    AttachmentListResponse,
+    AttachmentResponse,
+    AttachmentRotate,
+    DownloadUrlSchema,
+)
 from app.schemas.attachment_capture import CaptureSessionResponse
 from app.services.attachments import (
     attachment_download,
@@ -20,6 +25,7 @@ from app.services.attachments import (
     delete_attachment,
     list_attachments,
     revoke_capture_session,
+    rotate_attachment,
     upload_attachment,
 )
 from app.services.storage import Storage
@@ -165,6 +171,31 @@ async def get_visit_attachment_url(
         storage,
     )
     return {"download": download}
+
+
+@router.patch(
+    "/visits/{visit_id}/attachments/{attachment_id}",
+    dependencies=[Depends(require_permission("document:capture"))],
+)
+@response_message("Image orientation updated successfully")
+async def rotate_visit_attachment(
+    visit_id: str,
+    attachment_id: str,
+    body: AttachmentRotate,
+    registry: Annotated[TenantConnectionRegistry, Depends(get_registry)],
+    storage: Annotated[Storage, Depends(get_storage)],
+) -> dict[str, AttachmentResponse]:
+    """Rotate how an image is displayed without re-encoding the stored file."""
+    tenant_id = _require_tenant_id()
+    attachment = await rotate_attachment(
+        registry,
+        tenant_id,
+        visit_id,
+        attachment_id,
+        body.rotation,
+        storage,
+    )
+    return {"attachment": attachment}
 
 
 @router.delete(

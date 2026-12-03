@@ -11,6 +11,7 @@ if TYPE_CHECKING:
     from app.models.visit_attachment import VisitAttachment
 
 AttachmentStatus = Literal["pending", "uploaded"]
+AttachmentRotation = Literal[0, 90, 180, 270]
 
 
 class DownloadUrlSchema(BaseModel):
@@ -20,6 +21,14 @@ class DownloadUrlSchema(BaseModel):
 
     url: str
     expires_at: datetime
+
+
+class AttachmentRotate(BaseModel):
+    """A clockwise display rotation to apply to an uploaded image."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    rotation: AttachmentRotation
 
 
 class AttachmentResponse(BaseModel):
@@ -40,6 +49,7 @@ class AttachmentResponse(BaseModel):
     uploaded_at: datetime | None = None
     uploaded_by: str | None = None
     version: int
+    rotation: AttachmentRotation = 0
     created_at: datetime | None = None
 
     @classmethod
@@ -64,6 +74,7 @@ class AttachmentResponse(BaseModel):
             uploaded_at=attachment.uploaded_at,
             uploaded_by=attachment.uploaded_by,
             version=attachment.version,
+            rotation=attachment.rotation,
             created_at=attachment.created_at,
         )
 
@@ -80,6 +91,8 @@ class AttachmentListResponse(BaseModel):
 __all__ = [
     "AttachmentListResponse",
     "AttachmentResponse",
+    "AttachmentRotate",
+    "AttachmentRotation",
     "AttachmentStatus",
     "DownloadUrlSchema",
 ]

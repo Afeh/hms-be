@@ -24,6 +24,8 @@ class VisitAttachment(TenantDocument):
     uploaded_at: datetime | None = None
     uploaded_by: str | None = None
     etag: str | None = None
+    #: Clockwise display rotation in degrees; the stored pixels are untouched.
+    rotation: Literal[0, 90, 180, 270] = 0
 
 
 __all__ = ["AttachmentStatus", "VisitAttachment"]

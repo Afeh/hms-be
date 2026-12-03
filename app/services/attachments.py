@@ -247,6 +247,27 @@ async def list_attachments(
     )
 
 
+async def rotate_attachment(
+    registry: TenantConnectionRegistry,
+    tenant_id: str,
+    visit_id: str,
+    attachment_id: str,
+    rotation: int,
+    storage: Storage,
+) -> AttachmentResponse:
+    """Save a clockwise display rotation without touching the stored pixels.
+
+    The image itself stays byte-for-byte as uploaded, so this is reversible and
+    needs no re-encoding; every viewer applies `rotation` when rendering.
+    """
+    repository = _attachment_repository(registry, tenant_id)
+    attachment = await _get_attachment(repository, attachment_id, visit_id)
+    updated = await repository.update_versioned(
+        attachment_id, {"rotation": rotation}, attachment.version
+    )
+    return await attachment_response(updated, storage)
+
+
 async def delete_attachment(
     registry: TenantConnectionRegistry,
     tenant_id: str,
@@ -451,6 +472,7 @@ __all__ = [
     "resolve_capture_session",
     "revoke_capture_link",
     "revoke_capture_session",
+    "rotate_attachment",
     "upload_attachment",
     "upload_capture_attachment",
     "validate_capture_token",
