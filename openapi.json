@@ -1363,10 +1363,15 @@
             },
             "title": "Patients",
             "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
           }
         },
         "required": [
-          "patients"
+          "patients",
+          "total"
         ],
         "title": "PatientListResponse",
         "type": "object"

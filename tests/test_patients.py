@@ -281,6 +281,7 @@ async def test_list_filters_sorts_and_pages_without_duplicates(
         first_data = first.json()["data"]
         assert len(first_data["patients"]) == 2
         assert first_data["next_cursor"] is not None
+        assert first_data["total"] == 3
 
         second = await client.get(
             f"/api/v1/patients?limit=2&sort=-registration_date&cursor={first_data['next_cursor']}",
@@ -297,6 +298,7 @@ async def test_list_filters_sorts_and_pages_without_duplicates(
         filtered = await client.get("/api/v1/patients?status=inactive", headers=_headers(account))
         assert filtered.status_code == 200
         assert filtered.json()["data"]["patients"] == []
+        assert filtered.json()["data"]["total"] == 0
 
         in_range = await client.get(
             "/api/v1/patients?registered_from=2026-01-01&registered_to=2026-12-31",
