@@ -125,18 +125,15 @@ class PatientRepository(TenantRepository[Patient]):
             },
         )
 
-    async def list_patients(
-        self,
+    @staticmethod
+    def _list_filters(
         *,
         status: PatientStatus | None = None,
         search: str | None = None,
         registered_from: datetime | None = None,
         registered_to: datetime | None = None,
-        sort: PatientSort = "-registration_date",
-        limit: int = 25,
-        cursor: str | None = None,
-    ) -> tuple[list[Patient], str | None]:
-        """List patients with the demo filters, directory search and cursor paging."""
+    ) -> list[dict[str, object]]:
+        """Filters shared by the directory listing and its total count."""
         filters: list[dict[str, object]] = [{"deleted_at": None}]
         if status is not None:
             filters.append({"status": status})
@@ -153,6 +150,44 @@ class PatientRepository(TenantRepository[Patient]):
         if needle:
             pattern = {"$regex": re.escape(needle), "$options": "i"}
             filters.append({"$or": [{field: pattern} for field in SEARCH_FIELDS]})
+        return filters
+
+    async def count_patients(
+        self,
+        *,
+        status: PatientStatus | None = None,
+        search: str | None = None,
+        registered_from: datetime | None = None,
+        registered_to: datetime | None = None,
+    ) -> int:
+        """Count every patient matching the directory filters, across all pages."""
+        filters = self._list_filters(
+            status=status,
+            search=search,
+            registered_from=registered_from,
+            registered_to=registered_to,
+        )
+        query: dict[str, object] = filters[0] if len(filters) == 1 else {"$and": filters}
+        return await self._collection.count_documents(query)
+
+    async def list_patients(
+        self,
+        *,
+        status: PatientStatus | None = None,
+        search: str | None = None,
+        registered_from: datetime | None = None,
+        registered_to: datetime | None = None,
+        sort: PatientSort = "-registration_date",
+        limit: int = 25,
+        cursor: str | None = None,
+    ) -> tuple[list[Patient], str | None]:
+        """List patients with the demo filters, directory search and cursor paging."""
+        filters = self._list_filters(
+            status=status,
+            search=search,
+            registered_from=registered_from,
+            registered_to=registered_to,
+        )
 
         direction = -1 if sort.startswith("-") else 1
         field = "display_name" if sort.endswith("name") else "registration_date"
